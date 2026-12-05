@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "tool": "Tactic_Email_Studio",
+  "description": "Load Email Studio. Last tool call. One payload for the whole set, create or edit. Always send every field.",
+  "input_status": "confirmed",
+  "input": {
+    "type": "object",
+    "properties": {
+      "tactic_link": {
+        "type": "string"
+      },
+      "scope": {
+        "enum": [
+          "all",
+          "single"
+        ]
+      },
+      "emails": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "enum": [
+                "create",
+                "edit"
+              ]
+            },
+            "email_program_id": {
+              "type": "string",
+              "description": "Empty string in create"
+            },
+            "single_option": {
+              "type": "boolean"
+            },
+            "email_scheduled": {
+              "type": "boolean"
+            },
+            "audience_secured": {
+              "type": "boolean"
+            },
+            "schedule_time": {
+              "type": "string"
+            },
+            "schedule_time_zone": {
+              "type": "string"
+            },
+            "is_recipient_time_zone": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "sequence": {
+              "type": "integer"
+            },
+            "task_id": {
+              "type": "string"
+            },
+            "task_name": {
+              "type": "string"
+            },
+            "email_name": {
+              "type": "string"
+            },
+            "email_type": {
+              "type": "string"
+            },
+            "email_label": {
+              "type": "string"
+            },
+            "email_launch_date": {
+              "type": "string",
+              "description": "YYYY-MM-DD"
+            },
+            "subject_line_1": {
+              "type": "string"
+            },
+            "subject_line_2": {
+              "type": "string"
+            },
+            "subject_line_3": {
+              "type": "string"
+            },
+            "preheader_text_1": {
+              "type": "string"
+            },
+            "preheader_text_2": {
+              "type": "string"
+            },
+            "preheader_text_3": {
+              "type": "string"
+            },
+            "from_name": {
+              "type": "string"
+            },
+            "reply_to_email_address": {
+              "type": "string"
+            },
+            "body_para_1": {
+              "type": "string"
+            },
+            "body_para_2": {
+              "type": "string"
+            },
+            "body_para_3": {
+              "type": "string"
+            },
+            "cta_text": {
+              "type": "string"
+            },
+            "cta_url": {
+              "type": "string"
+            },
+            "eyebrow": {
+              "type": "string"
+            },
+            "event_title": {
+              "type": "string"
+            },
+            "event_datetime": {
+              "type": "string"
+            },
+            "utm_source": {
+              "type": "string"
+            },
+            "utm_medium": {
+              "type": "string"
+            },
+            "utm_campaign": {
+              "type": "string"
+            },
+            "utm_content": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode",
+            "email_program_id",
+            "single_option",
+            "email_scheduled",
+            "audience_secured",
+            "email_type"
+          ]
+        }
+      }
+    },
+    "required": [
+      "tactic_link",
+      "scope",
+      "emails"
+    ],
+    "additionalProperties": false
+  },
+  "notes": "Used for every load, create or edit. Confirmation and waitlist are loaded separately, one email each. The email schema is still being finalized. email_revision_tool is retired; its schema file is kept only as the field-name mapping source."
+}

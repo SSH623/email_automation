@@ -1,6 +1,6 @@
 # Email Automation
 
-Email Automation is one project made of four Workato MCP apps. Together they cover the email campaign workflow, from picking a tactic to building and approving its emails. Tactic Selection and Brief Builder are **v1**, Email Studio is **v2.4**, and the Email Revision App is in progress.
+Email Automation is one project made of four Workato MCP apps. Together they cover the email campaign workflow, from picking a tactic to building and approving its emails. Tactic Selection and Brief Builder are **v1**, Email Studio is **v2.4**, and the Email Revision App is **v1.7**. Email Studio and the Email Revision App are being merged into one app, **Email_Studio** (v3.0, Sandbox only, in progress under `Workfront/`).
 
 ## Workflow
 
@@ -17,6 +17,7 @@ Email Automation is one project made of four Workato MCP apps. Together they cov
 | **Brief Builder** | Validate a tactic's email support, load its generated brief, choose or edit suggested copy, optionally enhance fields with AI, and send a structured brief to the email composer. | v1 |
 | **Email Studio** | Load saved email drafts for a tactic, edit and preview email content, and customize templates, layouts, rich text, calls to action, and banners. | v2.4 |
 | **Email Revision App** | Load one email for revision, edit and enhance its content, save drafts, push to the brief, build and approve it. | v1.7 |
+| **Email_Studio** (merge) | Email Studio and the Email Revision App in one app, loaded by the `tactic-email-studio` skill for create and edit alike. The content preview is unchanged from Email Studio. | v3.0, Sandbox, in progress |
 
 ## Repository Layout
 
@@ -37,7 +38,13 @@ email_automation/
 	Email Revision App/
 		Production/email_revision.html
 		Sandbox/email_revision.html
+	Workfront/
+		Email Studio/
+			Email_Studio_Sandbox.html
+			tactic-email-studio-full/
 ```
+
+`Workfront/Email Studio/` holds the merged Email_Studio app (Sandbox only for now) and `tactic-email-studio-full/`, the `tactic-email-studio` skill it is built against. The skill is the source of truth for the payload the app receives (`references/tools/schemas/Tactic_Email_Studio.json`, `references/shared/email-studio-load.md`).
 
 Use the `Production` copy for the deployed app and the `Sandbox` copy for development and testing.
 
@@ -54,7 +61,8 @@ Each app's MCP UI resource must allow the external domains the app loads from. T
 | `cdn.jsdelivr.net` | MCP Apps SDK (`@modelcontextprotocol/ext-apps`), and the driver.js guided tour (script and stylesheet) | All |
 | `esm.sh` | Tiptap rich text editor (`@tiptap/core`, `starter-kit`, `extension-underline`, `extension-link`) | Email Studio, Email Revision App |
 | `info.mongodb.com` | MongoDB logo and default banner image in the email preview | Email Studio, Email Revision App |
-| Host of the uploaded banner image | The `banner_image_url` returned by `Email_Studio_Utilities` (`process: "banner_upload"`) | Email Studio, Email Revision App |
+| Host of the uploaded banner image | The `banner_image_url` returned by `Email_Studio_Utilities` (`process: "banner_upload"`); in Email_Studio, `response_data.banner_image` returned by `Email_Utility` (`process_name: "banner_upload"`) | Email Studio, Email Revision App, Email_Studio |
+| `experience.adobe.com` | Workfront task links opened from the Email task field | Email_Studio |
 
 If an app loads from a new domain, add it to this table and to the app's allowed domains.
 
@@ -65,9 +73,45 @@ If an app loads from a new domain, add it to this table and to the app's allowed
 | Tactic Selection | v1 | Initial release. Production and Sandbox are identical. |
 | Brief Builder | v1 | Initial release. Sandbox adds help text for the event fields (time zone, start time, end time, location, title) that Production does not have yet. |
 | Email Studio | v2.4 | Full-screen mode: an Expand button opens the app full screen in Claude, with settings on the left and Template and layout above the preview on the right. The compact chat view is unchanged. Production and Sandbox are identical. See the changelog below. |
+| Email_Studio (merge) | v3.0 | Sandbox only, in progress. Started from Email Studio v2.4. Adds Enhance with AI, mandatory CTA URL UTMs and a read-only task link; removes Push All to Brief and task picking. Moves banner upload and AI enhance to `Email_Utility`. See the changelog below. |
 | Email Revision App | v1.7 | Full-screen mode, the same as Email Studio v2.4. Loads one email for revision, with Enhance with AI on body paragraphs. Long or HTML tool errors are replaced by a short message. Saves through `Email_Brief_Schema` "Save_Revision". Single-email push only, and the CTA URL keeps its UTM parameters. Audience-secured or scheduled emails keep their received send date and banner, build against their own Marketo program, and pre-event/post-event ones also keep their template and layout. Production and Sandbox are identical. See the changelog below. |
 
 When Sandbox changes are promoted to Production, bump the version here and add an entry to the app's changelog. Production keeps a single file; earlier versions live in the git history. Put the release date under each changelog entry.
+
+## Email_Studio (merge) Changelog
+
+Sandbox is `Workfront/Email Studio/Email_Studio_Sandbox.html`, started as a copy of Email Studio v2.4 and merged with the Email Revision App. The `tactic-email-studio` skill in `Workfront/Email Studio/tactic-email-studio-full/` is the source of truth; the content preview must keep matching the Marketo email template and is not changed. Each push adds the next version here; commits between two pushes belong to the same version.
+
+### v3.0
+
+Committed 2026-12-05. Sandbox only.
+
+**Enhance with AI (from Email Revision App Production)**
+- Subject line and Preheader get a ✦ button inside the field. The 1/2/3 Suggestions picker stays; after an AI rewrite no number is selected and the ✓ for your own text shows. The character count and ✓ moved left to make room for the button.
+- Body paragraphs 1–3 get ✦ in the inline toolbar: an optional instruction box, the suggestion shown under the paragraph with an "AI generated" label and Discard / Use this. It warns when a link or formatting is lost. Escape closes the panel first.
+- Prompts are the same as the Email Revision App (field context, same language, keep the HTML).
+
+**Email_Utility replaces Email_Studio_Utilities**
+- Every call sends `process_name`; success is `process_flag` `true` or `"true"` and the result is read from `response_data[0]`. Failures show the recipe's `msg` as is.
+- `enhance_with_ai`: sends only `process_name` and `msg`. Reads the text from `msg`, or `response_data[0].enahnced_text` (the schema's spelling) when `msg` is empty. `process_flag: false` (`msg: "Error"`) shows "Could not enhance … Please try again."
+- `banner_upload`: sends `image_banner`; reads the Marketo file URL from `response_data.banner_image` and still checks the image loads. The recipe reads the Drive file ID from the 6th URL segment, so `open?id=` / `uc?id=` links are rewritten to `https://drive.google.com/file/d/<id>/view` first.
+
+**Email task is read-only**
+- Every email now arrives with its task ID. The task dropdown, the + create-task button (`add_task`) and the automatic task matching are removed.
+- The field shows the task name (or the ID when no name came) as a link to `https://experience.adobe.com/#/@dr3384849mongodbmkto/so:mongodb-Production/workfront/task/<task_id>/overview`, opened through the host when it supports `openLink`, otherwise in a new tab.
+- Confirmation and waitlist emails never have a task: the field is hidden and never blocks anything.
+- Any other email without a task ID shows "This email has no task. Please contact MOPs via #ask-mops channel." and Save, Push and Build stay blocked.
+
+**Push All to Brief removed**
+- Push to brief is a plain step button; the ▾ toggle, its menu, the single/all mode and `"brief all"` are gone. A push sends only the current email with `process_name: "brief"`.
+
+**CTA URL keeps its UTM parameters (from Email Revision App)**
+- Editing a UTM value in the CTA URL keeps the new value as the email's UTM. A removed or emptied `utm_source`, `utm_medium`, `utm_campaign` or `utm_content` is put back on blur with its latest known value, with a 5-second "UTM parameters restored: …" note.
+- New: Save and Build apply the same rule just before sending, and use the default `https://mongodb.com?utm_…` when the CTA URL is empty or invalid, so `cta_url` is never sent empty or without UTMs.
+
+**Not done yet**
+- Reading the skill's `Tactic_Email_Studio` payload (`tactic_link`, `scope`, `emails[]` with `mode`, `email_program_id`, `single_option`, lock flags, `email_launch_date`) and moving reads/saves to `email_repository`. Load still uses `Email_Brief_Schema` "Pull".
+- Porting the Email Revision App's edit-only flow and the uncommitted bullet/whitespace fixes.
 
 ## Email Revision App Changelog
 

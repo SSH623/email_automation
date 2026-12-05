@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "tool": "email_utility",
+  "process_name": "build_email_brief",
+  "description": "Prepares the brief build. Call only when the repository has zero rows for the tactic.",
+  "input_status": "confirmed (real sample)",
+  "output_status": "confirmed (real sample)",
+  "input": {
+    "type": "object",
+    "properties": {
+      "process_name": {
+        "const": "build_email_brief"
+      },
+      "tactic_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "process_name",
+      "tactic_id"
+    ]
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "result": {
+        "type": "object",
+        "properties": {
+          "process_flag": {
+            "type": "boolean"
+          },
+          "msg": {
+            "type": "string",
+            "examples": [
+              "Please load Brief Builder now"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "notes": [
+    "Request takes tactic_id (not tactic_link).",
+    "Response carries no brief data. On process_flag true, load Email_Brief_Builder next."
+  ]
+}

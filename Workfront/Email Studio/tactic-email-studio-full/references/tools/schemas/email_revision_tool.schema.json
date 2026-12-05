@@ -1,0 +1,553 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "references/tools/schemas/email_revision_tool.schema.json",
+  "title": "Email revision editor payload — working draft",
+  "description": "Working-draft payload for one confirmed email revision. All properties are optional at schema-validation time; populate verified values and map only fields supported by the live email_revision_tool schema. This draft also accepts app-input values in the normalized sections described below.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "tactic": {
+      "type": "object",
+      "description": "Verified active tactic scope.",
+      "additionalProperties": false,
+      "properties": {
+        "tactic_id": {
+          "type": "string"
+        },
+        "tactic_link": {
+          "type": "string",
+          "format": "uri"
+        },
+        "tactic_name": {
+          "type": "string"
+        },
+        "tactic_title": {
+          "type": "string",
+          "description": "App input tactic_title; alias of tactic_name."
+        },
+        "tactic_marketo_program_id": {
+          "type": "string",
+          "description": "App input tactic_marketo_program_id; tactic automation-platform program ID."
+        },
+        "brief_document_id": {
+          "type": "string",
+          "description": "App input brief_document_id. Always the full brief document link (https://docs.google.com/document/d/<BRIEF_DOCUMENT_ID>/edit), never a bare document ID. Build the link from the ID when only the ID is returned."
+        },
+        "tab_name": {
+          "type": "string",
+          "description": "App input tab_name; brief tab selected for this email."
+        },
+        "task_author": {
+          "type": "string",
+          "description": "App input task_author, if supported by the live editor."
+        }
+      }
+    },
+    "task": {
+      "type": "object",
+      "description": "The single confirmed tracking task for this email.",
+      "additionalProperties": false,
+      "properties": {
+        "task_id": {
+          "type": "string"
+        },
+        "task_link": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Actual task URL for every email except confirmation and waitlist, which use the literal values 'confirmation' or 'waitlist'. Never empty."
+        },
+        "task_name": {
+          "type": "string"
+        },
+        "task_label": {
+          "type": "string"
+        },
+        "task_type": {
+          "type": "string",
+          "const": "email"
+        },
+        "email_launch_date": {
+          "type": "string",
+          "description": "Email launch date; ISO date if supported and returned by task lookup/creation, otherwise omit."
+        }
+      }
+    },
+    "email": {
+      "type": "object",
+      "description": "Identity and read-only template metadata for exactly one selected email.",
+      "additionalProperties": false,
+      "properties": {
+        "email_name": {
+          "type": "string"
+        },
+        "email_label": {
+          "type": "string",
+          "description": "App input email_label."
+        },
+        "subject_line": {
+          "type": "string"
+        },
+        "preheader_text": {
+          "type": "string"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "App input email_sequence; position in the email series."
+        },
+        "stage": {
+          "type": "string",
+          "description": "App input email_stage; stage value for the selected email family. Kept as a string in this permissive draft."
+        },
+        "template_name": {
+          "type": "string",
+          "description": "App input email_template."
+        },
+        "layout_name": {
+          "type": "string",
+          "description": "App input email_layout."
+        },
+        "template_found": {
+          "type": "boolean",
+          "description": "App input email_template_found. Pre-event and post-event: true only when confirmed from the brief, or when the requester chose it from the Email Template Library for a secured or scheduled email. Confirmation and waitlist: always true (preset). Reminders, cancellation and postponement: false."
+        },
+        "layout_found": {
+          "type": "boolean",
+          "description": "App input email_layout_found. Pre-event and post-event: true only when confirmed from the brief, or when the requester chose it from the Email Template Library for a secured or scheduled email. Confirmation and waitlist: always true (preset). Reminders, cancellation and postponement: false."
+        },
+        "template_source": {
+          "type": "string",
+          "enum": [
+            "email table",
+            "top-of-brief dropdown",
+            "agent-defined",
+            "confirmed against the brief (automation platform)",
+            "No template"
+          ]
+        },
+        "layout_source": {
+          "type": "string"
+        },
+        "email_type": {
+          "type": "string",
+          "description": "App input email_type. Kept as a string so this draft accepts any email family; validate against the live editor before calling."
+        },
+        "state": {
+          "type": "string",
+          "description": "App input email_state; previously saved email state."
+        },
+        "email_marketo_program_id": {
+          "type": "string",
+          "description": "App input email_marketo_program_id, if supported by the live editor."
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "description": "Verified source selected by the user.",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "brief",
+            "automation_platform"
+          ]
+        },
+        "brief_document_id": {
+          "type": "string",
+          "description": "App input brief_document_id; alias of tactic.brief_document_id. Always the full brief document link, never a bare document ID."
+        },
+        "brief_document_url": {
+          "type": "string",
+          "format": "uri",
+          "description": "Full brief document link; same value as brief_document_id."
+        },
+        "tab_name": {
+          "type": "string",
+          "description": "App input tab_name; alias of tactic.tab_name."
+        },
+        "program_id": {
+          "type": "string",
+          "description": "Internal integration identifier; map to the live tool's supported field name."
+        },
+        "program_name": {
+          "type": "string"
+        },
+        "tactic_marketo_program_id": {
+          "type": "string",
+          "description": "App input tactic_marketo_program_id; tactic program ID."
+        },
+        "email_marketo_program_id": {
+          "type": "string",
+          "description": "App input email_marketo_program_id, if supported by the live editor."
+        }
+      }
+    },
+    "source_content": {
+      "type": "object",
+      "description": "Selected email content only; preserve source values unless the user requested a change.",
+      "additionalProperties": false,
+      "properties": {
+        "raw_content": {
+          "type": "string"
+        },
+        "body_html": {
+          "type": "string",
+          "description": "HTML fragment, not Markdown or a complete HTML document."
+        },
+        "tokens": {
+          "type": "object",
+          "description": "Scalar token values for the selected email. Do not use variant arrays.",
+          "additionalProperties": false,
+          "properties": {
+            "subject_line": {
+              "type": "string"
+            },
+            "preheader_text": {
+              "type": "string"
+            },
+            "from_name": {
+              "type": "string"
+            },
+            "reply_to_email_address": {
+              "type": "string"
+            },
+            "body_para_1": {
+              "type": "string"
+            },
+            "body_para_2": {
+              "type": "string"
+            },
+            "body_para_3": {
+              "type": "string"
+            },
+            "cta_text": {
+              "type": "string"
+            },
+            "cta_url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "banner_image_url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "eyebrow": {
+              "type": "string"
+            },
+            "event_title": {
+              "type": "string"
+            },
+            "event_datetime": {
+              "type": "string"
+            },
+            "utm_source": {
+              "type": "string"
+            },
+            "utm_medium": {
+              "type": "string"
+            },
+            "utm_campaign": {
+              "type": "string"
+            },
+            "utm_content": {
+              "type": "string"
+            },
+            "recipient_greeting": {
+              "type": "string",
+              "description": "App input email_recipient_greeting."
+            },
+            "email_subject_line_1": {
+              "type": "string",
+              "description": "App input email_subject_line_1; alias of subject_line."
+            },
+            "email_preheader_text_1": {
+              "type": "string",
+              "description": "App input email_preheader_text_1; alias of preheader_text."
+            },
+            "email_from_name": {
+              "type": "string",
+              "description": "App input email_from_name; alias of from_name."
+            },
+            "email_reply_to_email_address": {
+              "type": "string",
+              "description": "App input email_reply_to_email_address; alias of reply_to_email_address."
+            },
+            "email_body_para_1": {
+              "type": "string",
+              "description": "App input email_body_para_1; alias of body_para_1."
+            },
+            "email_body_para_2": {
+              "type": "string",
+              "description": "App input email_body_para_2; alias of body_para_2."
+            },
+            "email_body_para_3": {
+              "type": "string",
+              "description": "App input email_body_para_3; alias of body_para_3."
+            },
+            "email_cta_text": {
+              "type": "string",
+              "description": "App input email_cta_text; alias of cta_text."
+            },
+            "email_cta_url": {
+              "type": "string",
+              "format": "uri",
+              "description": "App input email_cta_url; alias of cta_url."
+            },
+            "email_banner_image": {
+              "type": "string",
+              "format": "uri",
+              "description": "App input email_banner_image; alias of banner_image_url."
+            },
+            "email_eyebrow": {
+              "type": "string",
+              "description": "App input email_eyebrow; alias of eyebrow."
+            },
+            "email_event_title": {
+              "type": "string",
+              "description": "App input email_event_title; alias of event_title."
+            },
+            "email_event_datetime": {
+              "type": "string",
+              "description": "App input email_event_datetime; alias of event_datetime."
+            },
+            "email_utm_source": {
+              "type": "string",
+              "description": "App input email_utm_source; alias of utm_source."
+            },
+            "email_utm_medium": {
+              "type": "string",
+              "description": "App input email_utm_medium; alias of utm_medium."
+            },
+            "email_utm_campaign": {
+              "type": "string",
+              "description": "App input email_utm_campaign; alias of utm_campaign."
+            },
+            "email_utm_content": {
+              "type": "string",
+              "description": "App input email_utm_content; alias of utm_content."
+            }
+          }
+        }
+      }
+    },
+    "restrictions": {
+      "type": "object",
+      "description": "Restrictions confirmed by guardrail checks and user decisions.",
+      "additionalProperties": false,
+      "properties": {
+        "audience_secured": {
+          "type": "boolean"
+        },
+        "send_within_24_hours": {
+          "type": "boolean"
+        },
+        "template_locked": {
+          "type": "boolean"
+        },
+        "layout_locked": {
+          "type": "boolean"
+        },
+        "copy_editing_allowed": {
+          "type": "boolean"
+        },
+        "cta_text_editing_allowed": {
+          "type": "boolean"
+        },
+        "cta_destination_locked": {
+          "type": "boolean"
+        },
+        "preserve_send_schedule": {
+          "type": "boolean",
+          "const": true
+        },
+        "active_restrictions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "email_schedule": {
+      "type": "object",
+      "description": "Verified schedule context; never alter the schedule in this skill.",
+      "additionalProperties": false,
+      "properties": {
+        "email_scheduled": {
+          "type": "boolean",
+          "description": "False skips the schedule guardrail; true activates it."
+        },
+        "schedule_time": {
+          "type": "string"
+        },
+        "schedule_time_zone": {
+          "type": "string"
+        },
+        "hours_until_send": {
+          "type": "number",
+          "minimum": 0
+        },
+        "email_launch_date": {
+          "type": "string",
+          "description": "App input email_launch_date: email launch date in YYYY-MM-DD format. Standard path: the task's email_launch_date when the task has one; if not, a reminder uses the date calculated from the confirmed event start (N days or N hours before; no weekend shift; past dates passed as is) and a cancellation or postponement uses today's date. See \"Email launch date\" under \"Standard path values\" in [edit]/editor-parameters.md."
+        },
+        "email_schedule": {
+          "type": "boolean",
+          "description": "App input email_schedule; whether the schedule guardrail is active."
+        },
+        "email_schedule_time": {
+          "type": "string",
+          "description": "App input email_schedule_time; alias of schedule_time."
+        },
+        "email_schedule_time_zone": {
+          "type": "string",
+          "description": "App input email_schedule_time_zone; alias of schedule_time_zone."
+        },
+        "email_schedule_hours_until_send": {
+          "type": "number",
+          "minimum": 0,
+          "description": "App input email_schedule_hours_until_send; alias of hours_until_send."
+        }
+      }
+    },
+    "audience": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "audience_secured": {
+          "type": "boolean",
+          "description": "False skips the audience-security guardrail; true activates it."
+        },
+        "audience_name": {
+          "type": "string"
+        },
+        "restrictions_audience_secured": {
+          "type": "boolean",
+          "description": "App input restrictions_audience_secured."
+        }
+      }
+    },
+    "event_details": {
+      "type": "object",
+      "description": "Verified event details used to generate calendar links; do not infer missing values.",
+      "additionalProperties": false,
+      "properties": {
+        "event_title": {
+          "type": "string"
+        },
+        "start_local": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$"
+        },
+        "end_local": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$"
+        },
+        "timezone": {
+          "type": "string"
+        },
+        "location": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "join_url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "event_time_start_local": {
+          "type": "string",
+          "description": "App input event_time_start_local; alias of start_local."
+        },
+        "event_time_end_local": {
+          "type": "string",
+          "description": "App input event_time_end_local; alias of end_local."
+        },
+        "calendar_links_google": {
+          "type": "string",
+          "format": "uri",
+          "description": "App input calendar_links_google; maps to calendar_links.google."
+        },
+        "calendar_links_outlook_365": {
+          "type": "string",
+          "format": "uri",
+          "description": "App input calendar_links_outlook_365; maps to calendar_links.outlook_365."
+        },
+        "calendar_links_outlook_com": {
+          "type": "string",
+          "format": "uri",
+          "description": "App input calendar_links_outlook_com; maps to calendar_links.outlook_com."
+        },
+        "calendar_links_yahoo": {
+          "type": "string",
+          "format": "uri",
+          "description": "App input calendar_links_yahoo; maps to calendar_links.yahoo."
+        }
+      }
+    },
+    "calendar_links": {
+      "type": "object",
+      "description": "Generated internally from verified event details. Pass URLs only; do not display them in chat.",
+      "additionalProperties": false,
+      "properties": {
+        "google": {
+          "type": "string",
+          "format": "uri"
+        },
+        "outlook_365": {
+          "type": "string",
+          "format": "uri"
+        },
+        "outlook_com": {
+          "type": "string",
+          "format": "uri"
+        },
+        "yahoo": {
+          "type": "string",
+          "format": "uri"
+        }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Optional traceability values; include only if supported by the live tool.",
+      "additionalProperties": false,
+      "properties": {
+        "locale": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "event_slug": {
+          "type": "string"
+        },
+        "utm_campaign": {
+          "type": "string"
+        },
+        "utm_content": {
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "email_locale": {
+          "type": "string",
+          "description": "App input email_locale; alias of locale."
+        },
+        "email_language": {
+          "type": "string",
+          "description": "App input email_language; alias of language."
+        },
+        "metadata_event_slug": {
+          "type": "string",
+          "description": "App input metadata_event_slug; alias of event_slug."
+        }
+      }
+    }
+  }
+}

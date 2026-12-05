@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "tool": "email_repository",
+  "process_name": "save_event_email",
+  "description": "Writes event_program[] (confirmation and waitlist content) to MongoDB. Not used by this skill; the app saves.",
+  "input_status": "confirmed",
+  "output_status": "confirmed (real schema from the recipe; see notes)",
+  "input": {
+    "type": "object",
+    "properties": {
+      "process_name": {
+        "const": "save_event_email"
+      },
+      "tactic_id": {
+        "type": "string"
+      },
+      "event_program": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "email_type": {
+              "type": "string"
+            },
+            "stage": {
+              "type": "string"
+            },
+            "draft_datetime": {
+              "type": "string"
+            },
+            "event_program_id": {
+              "type": "string"
+            },
+            "tactic_id": {
+              "type": "string"
+            },
+            "event_name": {
+              "type": "string"
+            },
+            "event_description": {
+              "type": "string"
+            },
+            "event_location": {
+              "type": "string"
+            },
+            "event_start_date": {
+              "type": "string"
+            },
+            "event_start_time": {
+              "type": "string"
+            },
+            "event_end_date": {
+              "type": "string"
+            },
+            "event_end_time": {
+              "type": "string"
+            },
+            "event_time_zone": {
+              "type": "string"
+            },
+            "CA_subject_line": {
+              "type": "string"
+            },
+            "CA_preheader_text": {
+              "type": "string"
+            },
+            "CA_body_para_1": {
+              "type": "string"
+            },
+            "CA_body_para_2": {
+              "type": "string"
+            },
+            "CA_body_para_3": {
+              "type": "string"
+            },
+            "CW_subject_line": {
+              "type": "string"
+            },
+            "CW_preheader_text": {
+              "type": "string"
+            },
+            "CW_body_para_1": {
+              "type": "string"
+            },
+            "CW_body_para_2": {
+              "type": "string"
+            },
+            "CW_body_para_3": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "required": [
+      "process_name",
+      "tactic_id"
+    ]
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "process_flag": {
+        "type": "boolean"
+      },
+      "msg": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "process_flag"
+    ]
+  },
+  "notes": "All fields are strings unless typed. Only process_name and tactic_id are required in the request; only process_flag is required in the response. The recipe fills email_scheduled, audience_secured and is_recipient_time_zone with string-formatted values although the schema says boolean: accept true/false or 'true'/'false'. Writes add an email_author field from the calling user (not part of the skill input)."
+}

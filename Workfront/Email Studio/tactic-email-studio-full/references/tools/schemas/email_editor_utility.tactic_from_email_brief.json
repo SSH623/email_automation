@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "tool": "email_editor_utility",
+  "process_name": "tactic_from_email_brief",
+  "description": "Brief (Google Doc) to tactic. No tactic returned means the brief is not linked: stop ST-01.",
+  "input_status": "confirmed",
+  "output_status": "confirmed",
+  "input": {
+    "type": "object",
+    "properties": {
+      "process_name": {
+        "const": "tactic_from_email_brief"
+      },
+      "brief_id": {
+        "type": "string",
+        "description": "Bare Google Doc ID, not the URL"
+      }
+    },
+    "required": [
+      "process_name",
+      "brief_id"
+    ],
+    "additionalProperties": false
+  },
+  "output": {
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "process_flag": {
+            "const": true
+          },
+          "msg": {
+            "type": "string"
+          },
+          "tactic": {
+            "type": "object",
+            "properties": {
+              "tactic_id": {
+                "type": "string"
+              },
+              "tactic_link": {
+                "type": "string"
+              },
+              "tactic_marketo_program": {
+                "type": "string"
+              },
+              "brief_document_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tactic_id",
+              "tactic_link"
+            ]
+          }
+        },
+        "required": [
+          "process_flag",
+          "msg",
+          "tactic"
+        ],
+        "additionalProperties": true
+      },
+      {
+        "type": "object",
+        "properties": {
+          "process_flag": {
+            "const": false
+          },
+          "msg": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "process_flag",
+          "msg"
+        ]
+      }
+    ]
+  }
+}

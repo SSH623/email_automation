@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "tool": "Tactic_Selection_App",
+  "description": "Opens the app so the requester picks a tactic. Used only when no tactic, task or brief is in the request.",
+  "input_status": "confirmed",
+  "input": {
+    "type": "object",
+    "properties": {
+      "process_name": {
+        "const": "email briefing"
+      },
+      "tactic_title": {
+        "type": "string",
+        "description": "Only if known"
+      }
+    },
+    "required": [
+      "process_name"
+    ]
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "tactic_link": {
+        "type": "string"
+      }
+    }
+  },
+  "notes": "Never ask the requester to type a link."
+}

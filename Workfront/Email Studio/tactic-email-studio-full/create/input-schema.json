@@ -1,0 +1,210 @@
+[
+  {
+    "control_type": "text",
+    "label": "Language",
+    "name": "language",
+    "type": "string",
+    "optional": false,
+    "hint": "Single language selected for the Email content output"
+  },
+  {
+    "control_type": "text",
+    "label": "Key Takeaways",
+    "name": "key_takeaways",
+    "type": "string",
+    "optional": false,
+    "hint": "Key takeaways for the email content"
+  },
+  {
+    "control_type": "text",
+    "label": "Key Takeaways Type",
+    "name": "key_takeaways_type",
+    "type": "string",
+    "optional": false,
+    "hint": "Messaging type for the key takeaways"
+  },
+  {
+    "control_type": "text",
+    "label": "Event Pitch",
+    "name": "event_pitch",
+    "type": "string",
+    "optional": false,
+    "hint": "Event pitch for the email content"
+  },
+  {
+    "control_type": "text",
+    "label": "Event Pitch Type",
+    "name": "event_pitch_type",
+    "type": "string",
+    "optional": false,
+    "hint": "Messaging type for the event pitch"
+  },
+  {
+    "control_type": "text",
+    "label": "Audience Description",
+    "name": "audience_description",
+    "type": "string",
+    "optional": true,
+    "hint": "Description of the target audience"
+  },
+  {
+    "control_type": "text",
+    "label": "Audience Description Type",
+    "name": "audience_description_type",
+    "type": "string",
+    "optional": true,
+    "hint": "Messaging type for the audience description"
+  },
+  {
+    "control_type": "text",
+    "label": "Session Details",
+    "name": "session_details",
+    "type": "string",
+    "optional": true,
+    "hint": "Details about the event session"
+  },
+  {
+    "control_type": "text",
+    "label": "Session Details Type",
+    "name": "session_details_type",
+    "type": "string",
+    "optional": true,
+    "hint": "Messaging type for the session details"
+  },
+  {
+    "control_type": "text",
+    "label": "Event Speaker",
+    "name": "event_speaker",
+    "type": "string",
+    "optional": true,
+    "hint": "Name or details of the event speaker"
+  },
+  {
+    "control_type": "text",
+    "label": "Event Speaker Type",
+    "name": "event_speaker_type",
+    "type": "string",
+    "optional": true,
+    "hint": "Messaging type for the event speaker"
+  },
+  {
+    "control_type": "text",
+    "label": "Partner Contribution",
+    "name": "partner_contribution",
+    "type": "string",
+    "optional": true,
+    "hint": "Details about the partner contribution"
+  },
+  {
+    "control_type": "text",
+    "label": "Partner Contribution Type",
+    "name": "partner_contribution_type",
+    "type": "string",
+    "optional": true,
+    "hint": "Messaging type for the partner contribution"
+  },
+  {
+    "control_type": "text",
+    "label": "Offer Details",
+    "name": "offer_details",
+    "type": "string",
+    "optional": true,
+    "hint": "Details about the offer"
+  },
+  {
+    "control_type": "text",
+    "label": "Offer Details Type",
+    "name": "offer_details_type",
+    "type": "string",
+    "optional": true,
+    "hint": "Messaging type for the offer details"
+  },
+  {
+    "control_type": "text",
+    "label": "Additional Marketer Context",
+    "name": "additional_marketer_context",
+    "type": "string",
+    "optional": true,
+    "hint": "Additional context provided by the marketer"
+  },
+  {
+    "control_type": "number",
+    "label": "Number of Emails",
+    "name": "number_of_emails",
+    "type": "integer",
+    "optional": false,
+    "hint": "Positive number of pre-event promotional emails to generate"
+  },
+  {
+    "control_type": "text",
+    "label": "Event Start Date",
+    "name": "event_start_date",
+    "type": "string",
+    "optional": false,
+    "hint": "Event start date supplied by the tactic context"
+  },
+  {
+    "control_type": "text",
+    "label": "Event End Date",
+    "name": "event_end_date",
+    "type": "string",
+    "optional": false,
+    "hint": "Event end date supplied by the tactic context"
+  },
+  {
+    "control_type": "text",
+    "label": "Event Format",
+    "name": "event_format",
+    "type": "string",
+    "optional": false,
+    "hint": "Event format supplied by the tactic context"
+  },
+  {
+    "control_type": "text",
+    "label": "Region",
+    "name": "region",
+    "type": "string",
+    "optional": false,
+    "hint": "Area group or region supplied by the tactic context"
+  },
+  {
+    "control_type": "text",
+    "label": "Content Length",
+    "name": "content_length",
+    "type": "string",
+    "optional": false,
+    "hint": "Always use Long-form"
+  },
+  {
+    "control_type": "text",
+    "label": "Tactic Title",
+    "name": "tactic_title",
+    "type": "string",
+    "optional": false,
+    "hint": "Title of the tactic; supplies the event name"
+  },
+  {
+    "control_type": "text",
+    "label": "Event Vendor",
+    "name": "event_vendor",
+    "type": "string",
+    "optional": true,
+    "hint": "Webinar vendor details. Allowed values: none or zoom. Informational only. Reminders (7D, 3D, 1D) are created by default whatever this says."
+  },
+  {
+    "control_type": "text",
+    "label": "Event Link",
+    "name": "event_link",
+    "type": "string",
+    "optional": true,
+    "hint": "Link to the event page"
+  },
+  {
+    "control_type": "text",
+    "label": "Tactic Link",
+    "name": "tactic_link",
+    "type": "string",
+    "optional": false,
+    "hint": "Link to the tactic"
+  }
+]
