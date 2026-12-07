@@ -52,7 +52,7 @@
             "draft_datetime": {
               "type": "string"
             },
-            "state": {
+            "stage": {
               "type": "string"
             },
             "tactic_id": {

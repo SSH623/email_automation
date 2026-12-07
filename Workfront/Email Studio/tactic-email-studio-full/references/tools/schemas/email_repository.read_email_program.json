@@ -12,7 +12,8 @@
         "const": "read_email_program"
       },
       "tactic_id": {
-        "type": "string"
+        "type": "string",
+        "description": "Plain ID or Workfront URL; with '/', the recipe uses the 9th '/'-separated segment. Must be non-empty."
       }
     },
     "required": [
@@ -296,7 +297,7 @@
             "draft_datetime": {
               "type": "string"
             },
-            "state": {
+            "stage": {
               "type": "string"
             },
             "tactic_id": {
@@ -409,5 +410,5 @@
       "process_flag"
     ]
   },
-  "notes": "All fields are strings unless typed. Only process_name and tactic_id are required in the request; only process_flag is required in the response. The recipe fills email_scheduled, audience_secured and is_recipient_time_zone with string-formatted values although the schema says boolean: accept true/false or 'true'/'false'. Writes add an email_author field from the calling user (not part of the skill input). task_list.email_tasks carries email_type, email_program_id, email_launch_date and the flags (email_scheduled, audience_secured, schedule_time, schedule_time_zone, is_recipient_time_zone)."
+  "notes": "All fields are strings unless typed. Only process_name and tactic_id are required in the request; only process_flag is required in the response. The recipe fills email_scheduled, audience_secured and is_recipient_time_zone with string-formatted values although the schema says boolean: accept true/false or 'true'/'false'. Writes add an email_author field from the calling user (not part of the skill input). task_list.email_tasks carries email_type, email_program_id, email_launch_date and the flags (email_scheduled, audience_secured, schedule_time, schedule_time_zone, is_recipient_time_zone). Cases: tactic_id empty -> process_flag false, msg 'Tactic id is missing'; a stored email_program document found -> true, email_programs from the first stored document plus email_brief_schema from Tactic_Brief (event_program is a null placeholder); no document -> no response at all (the recipe has no else branch). The saved step is 'stage' everywhere (save and read)."
 }

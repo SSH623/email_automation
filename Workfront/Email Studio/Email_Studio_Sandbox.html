@@ -2775,10 +2775,11 @@ Emails in this brief
 <div class="approval-popover-head">
 <div>
 <h3 id="approval-popover-title">Approve</h3>
-<p>Choose how this email gets scheduled.</p>
+<p data-approval-subtitle>Choose how this email gets scheduled.</p>
 </div>
 <button type="button" class="rich-editor-close" data-approval-close aria-label="Close">×</button>
 </div>
+<div data-approval-schedule>
 <div class="approval-segment" role="tablist" aria-label="Scheduling method">
 <button type="button" data-approval-tab="time" role="tab" aria-selected="true" class="active">Set time</button>
 <button type="button" data-approval-tab="recipient" role="tab" aria-selected="false">Recipient time zone</button>
@@ -2805,6 +2806,7 @@ Emails in this brief
 </div>
 <div data-approval-panel="recipient" hidden>
 <div class="settings-status">Each recipient gets this email at the time chosen above in their own local time zone. No time zone is needed here.</div>
+</div>
 </div>
 <div class="task-error" data-approval-feedback aria-live="polite"></div>
 <div class="action-row" style="margin-top:0;padding-top:12px">
@@ -3301,20 +3303,56 @@ All emails in this brief have been confirmed and pushed to the brief.
       },
     };
 
-    // Confirmation-family emails (cancellation, postponement, confirmation, waitlist, KBYG). They share
-    // the reminder design and workflow (locked template/layout, save draft -> build -> approve) and are
-    // sent to the build and approve pipeline with their original email_type.
+    // Confirmation-family emails (cancellation, postponement, last minute, confirmation, waitlist,
+    // KBYG). They share the reminder design and workflow (locked template/layout, save draft -> build
+    // -> approve) and are sent to the build and approve pipeline with their original email_type.
+    // Keys are normalized email types (see normalizeTypeKey).
     const confirmationFamilyTypes = {
+      cancellation: 'Event cancellation',
       event_cancelled: 'Event cancellation',
       event_cancellation: 'Event cancellation',
+      postponement: 'Event postpone',
       event_postponed: 'Event postpone',
       event_postpone: 'Event postpone',
       event_postponement: 'Event postpone',
-      registration_confirmation: 'Confirmation',
+      last_min: 'Last minute',
       confirmation: 'Confirmation',
       waitlist: 'Waitlist',
       kbyg: 'KBYG',
     };
+
+    // The lookup key for an email_type: trimmed, lowercased, hyphens as underscores. The skill sends
+    // reminders as reminder-7D / reminder-2H; this turns them into reminder_7d / reminder_2h. Only
+    // used for lookups: the original email_type is always what gets sent back.
+    function normalizeTypeKey(emailType) {
+      return String(emailType || '').trim().toLowerCase().replace(/-/g, '_');
+    }
+
+    // Event emails (confirmation and waitlist) are saved with Email_Repository save_event_email and
+    // never have a task. Every other type is an email program email.
+    const EVENT_EMAIL_TYPES = ['confirmation', 'waitlist'];
+
+    // The email_type the app keeps and sends: confirmation emails are always "confirmation" and
+    // waitlist emails always "waitlist", whatever form they arrive in (registration_confirmation,
+    // registration_waitlist, Confirmation, ...). Every other type is kept exactly as received.
+    function canonicalEmailType(emailType) {
+      const key = normalizeTypeKey(emailType);
+      if (key === 'confirmation' || key === 'registration_confirmation') return 'confirmation';
+      if (key === 'waitlist' || key === 'registration_waitlist') return 'waitlist';
+      return emailType;
+    }
+
+    function isEventEmail(email) {
+      return Boolean(email) && EVENT_EMAIL_TYPES.includes(normalizeTypeKey(email.emailType));
+    }
+
+    // Event emails are trigger campaigns: their last step is Activate (no send time), not Approve.
+    // The saved state is still "approved".
+    function approveStepWords(email) {
+      return isEventEmail(email)
+        ? { verb: 'Activate', done: 'Activated' }
+        : { verb: 'Approve', done: 'Approved' };
+    }
 
     const REMINDER_UNIT_LABELS = {
       m: ['minute', 'minutes'], min: ['minute', 'minutes'], mins: ['minute', 'minutes'],
@@ -3339,8 +3377,8 @@ All emails in this brief have been confirmed and pushed to the brief.
     // Looks up the business/render family and display label for a raw email_type, falling back to an
     // 'unknown' family rendered as a pre-event email if the type isn't recognized.
     function familyForType(emailType) {
-      if (familyByType[emailType]) return familyByType[emailType];
-      const key = String(emailType || '').trim().toLowerCase();
+      const key = normalizeTypeKey(emailType);
+      if (familyByType[key]) return familyByType[key];
       const intervalLabel = parseReminderInterval(key);
       if (intervalLabel) {
         return { businessFamily: 'reminder', renderFamily: 'post-event', displayLabel: intervalLabel };
@@ -3363,7 +3401,7 @@ All emails in this brief have been confirmed and pushed to the brief.
     // confirmation, waitlist, KBYG), then reminders, then pre-event, then post-event. Emails inside
     // each group keep their sequence order.
     function emailDisplayRank(emailType) {
-      const key = String(emailType || '').trim().toLowerCase();
+      const key = normalizeTypeKey(emailType);
       if (confirmationFamilyTypes[key]) return 0;
       const family = familyForType(emailType).businessFamily;
       if (family === 'reminder') return 1;
@@ -3409,16 +3447,17 @@ All emails in this brief have been confirmed and pushed to the brief.
     // object the editor works with: derives family/labels, splits out the greeting, builds subject and
     // preheader option lists, sets defaults for template/layout/banner, and seeds the editable `tokens` map.
     function normalizeEmail(raw) {
-      const family = familyForType(raw.email_type);
+      const emailType = canonicalEmailType(raw.email_type);
+      const family = familyForType(emailType);
       const greeting = splitGreeting(raw.body_para_1);
-      const id = `email-${String(raw.sequence).padStart(2, '0')}`;
+      const id = 'email-' + emailKey(raw);
       const matchedLayout = layouts.find((item) => item.name === raw.layout || item.id === raw.layout);
 
       const email = {
         id,
         sequence: raw.sequence,
         title: raw.email_name,
-        emailType: raw.email_type,
+        emailType,
         emailLabel: raw.email_label,
         businessFamily: family.businessFamily,
         renderFamily: family.renderFamily,
@@ -3594,6 +3633,30 @@ All emails in this brief have been confirmed and pushed to the brief.
       return /[֐-ࣿ]/.test(String(value || ''));
     }
 
+    // The editor saves each bullet as <li><p>text</p></li>. Email clients (Gmail, Outlook) give that
+    // inner <p> their default ~1em top and bottom margin, so lists look double-spaced in the sent email
+    // even though the preview shows them tight. This removes the <p> wrappers directly inside each <li>,
+    // keeping their content: <li><p>text</p></li> becomes <li>text</li>. When a bullet holds several
+    // paragraphs, a <br> is put between them so the line breaks are kept. A dir attribute on the <p> is
+    // moved to the <li>. Nested lists inside a bullet are left as they are.
+    function unwrapListItemParagraphs(root) {
+      root.querySelectorAll('li').forEach((item) => {
+        Array.from(item.children).forEach((child) => {
+          if (child.tagName !== 'P') {
+            return;
+          }
+          if (child.getAttribute('dir') && !item.getAttribute('dir')) {
+            item.setAttribute('dir', child.getAttribute('dir'));
+          }
+          const next = child.nextElementSibling;
+          if (next && next.tagName === 'P') {
+            child.after(document.createElement('br'));
+          }
+          child.replaceWith(...Array.from(child.childNodes));
+        });
+      });
+    }
+
     // Prepares a raw body fragment (plain text or HTML) for storage/display: wraps plain text in a <p>
     // (escaping it and converting newlines to <br>) or sanitizes existing HTML, then tags top-level
     // elements with dir="rtl" if the content is right-to-left.
@@ -3606,6 +3669,7 @@ All emails in this brief have been confirmed and pushed to the brief.
         : `<p>${esc(raw).replace(/\r?\n/g, '<br>')}</p>`;
 
       const documentFragment = new DOMParser().parseFromString(html, 'text/html');
+      unwrapListItemParagraphs(documentFragment.body);
 
       if (containsRtl(documentFragment.body.textContent)) {
         Array.from(documentFragment.body.children).forEach((element) => {
@@ -3696,6 +3760,215 @@ All emails in this brief have been confirmed and pushed to the brief.
       const raw = String(value || '');
       const containsMarkup = /<\/?(a|b|br|caption|em|i|li|ol|p|s|span|strong|table|tbody|td|th|thead|tfoot|tr|u|ul)(\s|>)/i.test(raw);
       return containsMarkup ? sanitizeRichHtml(raw) : esc(raw).replace(/\r?\n/g, '<br>');
+    }
+
+    // ---- Spaces and blank lines in preview text ---------------------------------------------
+    // The editor shows every space and blank line, but HTML (the preview and the sent email) collapses
+    // them. So text has two forms:
+    //   - stored form (email fields, preview, saved drafts): extra spaces are non-breaking spaces, a
+    //     blank line is <p><br></p>, and a line break at the end of a block has a second <br> after it.
+    //   - editor form: plain spaces, empty <p>, and no extra <br>.
+    // toStoredHtml / toEditorHtml convert between the two, and converting back and forth is stable.
+    const NBSP = '\u00a0';
+    const inlineTags = new Set(['A', 'B', 'CODE', 'EM', 'I', 'S', 'SPAN', 'STRONG', 'U']);
+    // Tiptap otherwise collapses spaces whenever it loads text.
+    const editorParseOptions = { preserveWhitespace: true };
+
+    // Splits a DOM tree into runs of text that sit on one line: each run is an array of text nodes, cut
+    // at every block edge and <br>. Also returns the <br> elements that are the last thing in a block.
+    function textRunsOf(root) {
+      const runs = [];
+      const trailingBreaks = [];
+      let run = [];
+      let lastBreak = null;
+      const endRun = () => {
+        if (run.length) runs.push(run);
+        run = [];
+      };
+      const endBlock = () => {
+        endRun();
+        if (lastBreak) trailingBreaks.push(lastBreak);
+        lastBreak = null;
+      };
+      const visit = (node) => {
+        if (node.nodeType === Node.TEXT_NODE) {
+          run.push(node);
+          if (/[^ \t\r\n\f]/.test(node.data)) lastBreak = null;
+        } else if (node.nodeType === Node.ELEMENT_NODE) {
+          if (node.tagName === 'BR') {
+            endRun();
+            lastBreak = node;
+          } else if (inlineTags.has(node.tagName)) {
+            Array.from(node.childNodes).forEach(visit);
+          } else {
+            endBlock();
+            Array.from(node.childNodes).forEach(visit);
+            endBlock();
+          }
+        }
+      };
+      Array.from(root.childNodes).forEach(visit);
+      endBlock();
+      return { runs, trailingBreaks };
+    }
+
+    // Rewrites the text of one run (its text nodes joined together) and puts each character back in the
+    // node it came from. mapChars gets an array of { char, node } and returns the ones to keep.
+    function rewriteRun(run, mapChars) {
+      const chars = [];
+      run.forEach((node) => {
+        node.data.split('').forEach((char) => chars.push({ char, node }));
+      });
+      const kept = mapChars(chars);
+      run.forEach((node) => {
+        node.data = kept.filter((item) => item.node === node).map((item) => item.char).join('');
+      });
+    }
+
+    // Collapses plain whitespace the way HTML does, including at the start and end of the run.
+    function collapseChars(chars) {
+      const collapsed = [];
+      chars.forEach((item) => {
+        const char = /[ \t\r\n\f]/.test(item.char) ? ' ' : item.char;
+        const previous = collapsed[collapsed.length - 1];
+        if (char === ' ' && (!previous || previous.char === ' ')) return;
+        collapsed.push({ char, node: item.node });
+      });
+      if (collapsed.length && collapsed[collapsed.length - 1].char === ' ') collapsed.pop();
+      return collapsed;
+    }
+
+    // Calls handle(items, isEdge) for every stretch of plain/non-breaking spaces in a run. isEdge is
+    // true at the start or end of the run.
+    function eachSpaceStretch(chars, handle) {
+      let start = 0;
+      while (start < chars.length) {
+        if (chars[start].char !== ' ' && chars[start].char !== NBSP) {
+          start += 1;
+          continue;
+        }
+        let end = start;
+        while (end < chars.length && (chars[end].char === ' ' || chars[end].char === NBSP)) end += 1;
+        handle(chars.slice(start, end), start === 0 || end === chars.length);
+        start = end;
+      }
+      return chars;
+    }
+
+    // Editor -> stored: extra spaces become non-breaking. The last space of a stretch between two words
+    // stays a plain space so the line can still wrap there. A single space (or a single non-breaking
+    // space, as French uses before punctuation) is left as it is.
+    function protectChars(chars) {
+      return eachSpaceStretch(chars, (items, isEdge) => {
+        if (items.length === 1 && !isEdge) return;
+        items.forEach((item, index) => {
+          item.char = !isEdge && index === items.length - 1 ? ' ' : NBSP;
+        });
+      });
+    }
+
+    // Stored -> editor: drops whitespace that HTML doesn't show and turns protected spaces back into
+    // plain ones. A single non-breaking space between two words is kept.
+    function unprotectChars(chars) {
+      return eachSpaceStretch(collapseChars(chars), (items, isEdge) => {
+        if (items.length === 1 && !isEdge) return;
+        items.forEach((item) => {
+          item.char = ' ';
+        });
+      });
+    }
+
+    // Turns the editor's HTML into the stored form (see above), sanitized.
+    function toStoredHtml(editorHtml) {
+      const body = new DOMParser().parseFromString(sanitizeRichHtml(editorHtml), 'text/html').body;
+      // Nothing but spaces and blank lines: keep it as an empty value.
+      if (!body.textContent.trim()) {
+        return '<p></p>';
+      }
+      const { runs, trailingBreaks } = textRunsOf(body);
+      runs.forEach((run) => rewriteRun(run, protectChars));
+      trailingBreaks.forEach((br) => br.after(document.createElement('br')));
+      body.querySelectorAll('p').forEach((paragraph) => {
+        const item = paragraph.closest('li');
+        if (!paragraph.hasChildNodes() && (!item || item.textContent)) {
+          paragraph.appendChild(document.createElement('br'));
+        }
+      });
+      return body.innerHTML;
+    }
+
+    // Turns stored HTML into the form the editor loads (see above), sanitized.
+    function toEditorHtml(storedHtml) {
+      const body = new DOMParser().parseFromString(sanitizeRichHtml(storedHtml), 'text/html').body;
+      const { runs, trailingBreaks } = textRunsOf(body);
+      runs.forEach((run) => rewriteRun(run, unprotectChars));
+      trailingBreaks.forEach((br) => br.remove());
+      return body.innerHTML;
+    }
+
+    // The same two conversions for the one-line plain text fields (greeting, title, CTA...).
+    function rewritePlainText(text, mapChars) {
+      const node = document.createTextNode(String(text || ''));
+      rewriteRun([node], mapChars);
+      return node.data;
+    }
+
+    function toStoredText(editorText) {
+      return rewritePlainText(String(editorText || '').replace(/\s*\n\s*/g, ' ').trim(), protectChars);
+    }
+
+    function toEditorText(storedText) {
+      return rewritePlainText(storedText, unprotectChars);
+    }
+
+    // Pasted text from Word, Google Docs or web pages often carries stray non-breaking spaces, which show
+    // up as gaps. They become plain spaces, except next to punctuation where French needs them.
+    function cleanPastedSpaces(text) {
+      return String(text || '')
+        .replace(/&nbsp;|&#160;|&#xa0;/gi, NBSP)
+        .replace(/\u00a0/g, (match, offset, whole) => (
+          /[!?:;»%€]/.test(whole.charAt(offset + 1)) || whole.charAt(offset - 1) === '«' ? match : ' '
+        ));
+    }
+
+    // What an editor loads for a preview field, from the field's element.
+    function editorSourceFor(element) {
+      if (element.dataset.richText !== 'true') {
+        return '<p>' + esc(toEditorText(element.textContent)) + '</p>';
+      }
+      const rawContent = element.innerHTML.trim();
+      const hasBlockContent = /<(p|ul|ol|table|blockquote|h[1-6])\b/i.test(rawContent);
+      return toEditorHtml(hasBlockContent ? rawContent : '<p>' + rawContent + '</p>');
+    }
+
+    // Keyboard and paste handling shared by the inline and popup editors. One-line fields ignore Enter
+    // and paste as a single line of plain text.
+    function editorInputProps(isRich) {
+      const props = {
+        transformPastedText: cleanPastedSpaces,
+        // Text copied from this editor is already clean.
+        transformPastedHTML: (html) => (html.includes('data-pm-slice') ? html : cleanPastedSpaces(html)),
+      };
+      if (!isRich) {
+        props.handleKeyDown = (view, event) => event.key === 'Enter';
+        props.handlePaste = (view, event) => {
+          const text = event.clipboardData ? event.clipboardData.getData('text/plain') : '';
+          if (!text) {
+            return false;
+          }
+          view.dispatch(view.state.tr.insertText(cleanPastedSpaces(text).replace(/\s*[\r\n]+\s*/g, ' ')).scrollIntoView());
+          return true;
+        };
+      }
+      return props;
+    }
+
+    // Reads the value out of an editor in stored form: sanitized HTML for rich fields, one line of plain
+    // text for the others.
+    function readEditorValue(editor, isRich) {
+      return isRich
+        ? toStoredHtml(editor.getHTML())
+        : toStoredText(editor.getText({ blockSeparator: '\n' }));
     }
 
     // Writes an edited field value onto the current email (both the direct field and its entry in
@@ -4131,11 +4404,7 @@ All emails in this brief have been confirmed and pushed to the brief.
       modalTarget = element;
       modalInput = richEditorModal.querySelector('[data-modal-input]');
       const isRich = element.dataset.richText === 'true';
-      const rawContent = element.innerHTML.trim();
-      const hasBlockContent = /<(p|ul|ol|table|blockquote|h[1-6])\b/i.test(rawContent);
-      const source = isRich
-        ? (hasBlockContent ? rawContent : `<p>${rawContent || '<br>'}</p>`)
-        : `<p>${esc(element.textContent || '')}</p>`;
+      const source = editorSourceFor(element);
       const title = element.getAttribute('aria-label') || element.dataset.edit || 'Content';
       richEditorModal.querySelector('#rich-editor-modal-title').textContent = `Edit ${title}`;
       richEditorModal.querySelector('[data-modal-field-label]').textContent = `Field: ${element.dataset.edit || 'preview content'}`;
@@ -4147,8 +4416,10 @@ All emails in this brief have been confirmed and pushed to the brief.
       modalTiptapEditor = new window.TiptapRichText.Editor({
         element: modalInput,
         extensions: tiptapExtensions(),
-        content: sanitizeRichHtml(source),
+        content: source,
+        parseOptions: editorParseOptions,
         editorProps: {
+          ...editorInputProps(isRich),
           attributes: {
             role: 'textbox',
             'aria-label': title,
@@ -4176,8 +4447,7 @@ All emails in this brief have been confirmed and pushed to the brief.
       const target = modalTarget;
       const key = target.dataset.edit;
       const isRich = target.dataset.richText === 'true';
-      const sanitizedHtml = sanitizeRichHtml(modalTiptapEditor.getHTML());
-      const value = isRich ? sanitizedHtml : modalTiptapEditor.getText({ blockSeparator: '\n' }).trim();
+      const value = readEditorValue(modalTiptapEditor, isRich);
       storePreviewValue(key, value);
       closeRichEditorModal();
       render();
@@ -4554,14 +4824,6 @@ All emails in this brief have been confirmed and pushed to the brief.
     // Whether a rich-text editor (inline or the old popup) is open right now.
     function anyEditorOpen() {
       return Boolean(inlineEditor) || Boolean(richEditorModal && richEditorModal.classList.contains('show'));
-    }
-
-    // Reads the edited value out of an inline editor the same way confirmRichEditorModal does:
-    // sanitized HTML for rich fields, plain text for the others.
-    function readInlineValue(editor, isRich) {
-      return isRich
-        ? sanitizeRichHtml(editor.getHTML())
-        : editor.getText({ blockSeparator: '\n' }).trim();
     }
 
     // Builds the pencil buttons that sit in the gutter beside each editable block. They live in an
@@ -4972,7 +5234,7 @@ All emails in this brief have been confirmed and pushed to the brief.
       if (!inlineEditor || !inlineEditor.aiSuggestion) {
         return;
       }
-      inlineEditor.editor.commands.setContent(sanitizeRichHtml(inlineEditor.aiSuggestion));
+      inlineEditor.editor.commands.setContent(toEditorHtml(inlineEditor.aiSuggestion), false, editorParseOptions);
       discardInlineAiSuggestion('Suggestion added. Click Done to keep it, or Cancel to go back.');
       inlineEditor.editor.commands.focus('end');
     }
@@ -5125,11 +5387,7 @@ All emails in this brief have been confirmed and pushed to the brief.
     function mountInlineEditor(element) {
       const isRich = element.dataset.richText === 'true';
       const originalHtml = element.innerHTML;
-      const rawContent = originalHtml.trim();
-      const hasBlockContent = /<(p|ul|ol|table|blockquote|h[1-6])\b/i.test(rawContent);
-      const source = isRich
-        ? (hasBlockContent ? rawContent : `<p>${rawContent || '<br>'}</p>`)
-        : `<p>${esc(element.textContent || '')}</p>`;
+      const source = editorSourceFor(element);
       const title = element.getAttribute('aria-label') || element.dataset.edit || 'Content';
       const canvas = document.querySelector('.preview-canvas');
 
@@ -5139,8 +5397,10 @@ All emails in this brief have been confirmed and pushed to the brief.
         editor = new window.TiptapRichText.Editor({
           element,
           extensions: tiptapExtensions(),
-          content: sanitizeRichHtml(source),
+          content: source,
+          parseOptions: editorParseOptions,
           editorProps: {
+            ...editorInputProps(isRich),
             attributes: {
               role: 'textbox',
               'aria-label': title,
@@ -5169,7 +5429,7 @@ All emails in this brief have been confirmed and pushed to the brief.
         isRich,
         emailId: currentId,
         originalHtml,
-        initialValue: readInlineValue(editor, isRich),
+        initialValue: readEditorValue(editor, isRich),
       };
       ensureEditorVisible(element, true);
       positionInlineBars();
@@ -5177,8 +5437,9 @@ All emails in this brief have been confirmed and pushed to the brief.
       updateInlineToolbarState();
     }
 
-    // Opens the inline editor on a preview block. Only one is open at a time (opening another
-    // cancels the first). If the inline editor can't start it falls back to the old popup editor.
+    // Opens the inline editor on a preview block. Only one is open at a time: opening another
+    // keeps the first one's text, as if Done was clicked (Cancel and Escape still discard). If the inline
+    // editor can't start it falls back to the old popup editor.
     function openInlineEditor(element) {
       if (!element) {
         return;
@@ -5190,7 +5451,15 @@ All emails in this brief have been confirmed and pushed to the brief.
       if (inlineEditor && inlineEditor.element === element) {
         return;
       }
-      closeInlineEditor({ commit: false });
+      if (closeInlineEditor({ commit: true })) {
+        // The preview is rebuilt to show the kept text, so find the clicked block again.
+        const key = element.dataset.edit;
+        render();
+        element = document.querySelector('[data-preview] [data-edit="' + key + '"]');
+        if (!element) {
+          return;
+        }
+      }
       try {
         mountInlineEditor(element);
       } catch (error) {
@@ -5213,7 +5482,7 @@ All emails in this brief have been confirmed and pushed to the brief.
 
       try {
         if (commit) {
-          const value = readInlineValue(state.editor, state.isRich);
+          const value = readEditorValue(state.editor, state.isRich);
           if (value !== state.initialValue) {
             const visibleId = currentId;
             currentId = state.emailId;
@@ -5392,7 +5661,7 @@ All emails in this brief have been confirmed and pushed to the brief.
 
     // Whether the email type never has a task (confirmation and waitlist).
     function hasNoTask(email) {
-      return ['confirmation', 'registration_confirmation', 'waitlist'].includes(String((email && email.emailType) || '').trim().toLowerCase());
+      return isEventEmail(email);
     }
 
     // Whether this email is missing the task it should have arrived with, which blocks save/push/build.
@@ -5409,10 +5678,11 @@ All emails in this brief have been confirmed and pushed to the brief.
       return sendDateProblem(email) !== '';
     }
 
-    // Whether the email is in the confirmation family (cancellation, postponement, confirmation,
-    // waitlist, KBYG). These share the reminder design but have their own, looser send date rule.
+    // Whether the email is in the confirmation family (cancellation, postponement, last minute,
+    // confirmation, waitlist, KBYG). These share the reminder design but have their own, looser send
+    // date rule.
     function isConfirmationFamilyEmail(email) {
-      return Boolean(email) && Boolean(confirmationFamilyTypes[String(email.emailType || '').trim().toLowerCase()]);
+      return Boolean(email) && Boolean(confirmationFamilyTypes[normalizeTypeKey(email.emailType)]);
     }
 
     // Send date rule for this email:
@@ -5718,7 +5988,7 @@ All emails in this brief have been confirmed and pushed to the brief.
     // Short text for the left side of the tracker.
     function trackerStatusText(email) {
       if (email.approved) {
-        return 'Approved';
+        return approveStepWords(email).done;
       }
       if (email.built && !email.dirty) {
         return 'Built';
@@ -5774,9 +6044,15 @@ All emails in this brief have been confirmed and pushed to the brief.
 
       const stage = emailStage(email);
       if (stage === 4) {
+        if (isEventEmail(email)) {
+          return { section: null, text: 'Autoresponder activated', tone: 'next' };
+        }
         return { section: null, text: 'Update audience in your brief and approve it in your tactic', tone: 'next' };
       }
       if (stage === 3) {
+        if (isEventEmail(email)) {
+          return { section: 'approve', text: 'Activate this autoresponder', tone: 'next' };
+        }
         return { section: 'approve', text: 'Approve this email', tone: 'next' };
       }
       if (stage === 2) {
@@ -5928,7 +6204,7 @@ All emails in this brief have been confirmed and pushed to the brief.
         draft: saving ? 'Saving…' : stage >= 1 ? 'Draft saved' : 'Save draft',
         push: confirmInFlight ? 'Pushing…' : stage >= 2 ? 'Pushed' : 'Push to brief',
         build: buildInFlight ? 'Building…' : stage >= 3 ? 'Built' : 'Build email',
-        approve: stage >= 4 ? 'Approved' : 'Approve',
+        approve: stage >= 4 ? approveStepWords(email).done : approveStepWords(email).verb,
       };
       const reasons = {
         draft: saveButton.disabled && stage < 1
@@ -6149,7 +6425,7 @@ All emails in this brief have been confirmed and pushed to the brief.
       }
       if (stage === 3) {
         return {
-          label: 'Approve',
+          label: approveStepWords(email).verb,
           action: toggleApprovalFromFab,
           disabled: approveButton.disabled,
           reason: stepTitle('approve'),
@@ -6244,7 +6520,7 @@ All emails in this brief have been confirmed and pushed to the brief.
     // briefly reads the finished step.
     function celebrateStage(stage) {
       const fab = document.querySelector('[data-next-fab]');
-      const labels = { 1: 'Draft saved', 2: 'Pushed', 3: 'Built', 4: 'Approved' };
+      const labels = { 1: 'Draft saved', 2: 'Pushed', 3: 'Built', 4: approveStepWords(current()).done };
       if (!fab || !labels[stage]) {
         return;
       }
@@ -6428,7 +6704,7 @@ All emails in this brief have been confirmed and pushed to the brief.
       return { url: restored.length ? url.toString() : value, restored };
     }
 
-    // The CTA URL sent on save and to Email_Release_Pipeline (see ctaUrlWithUtms).
+    // The CTA URL sent on save and to Email_Release (see ctaUrlWithUtms).
     function ctaUrlForSend(email) {
       return ctaUrlWithUtms(email, email.ctaUrl || '').url;
     }
@@ -6500,121 +6776,113 @@ All emails in this brief have been confirmed and pushed to the brief.
       return String(index === -1 ? 0 : index + 1);
     }
 
-    // Builds the payload shape for one email expected by Email_Release_Pipeline: core fields plus
-    // conditional fields (CTA, event fields, banner fields) depending on what the email's template
-    // uses, plus the approval schedule fields (only meaningful/populated on a process_name "approve"
-    // call; `schedule` is omitted for brief/build calls).
-    function buildEmailToken(email, schedule) {
-      const selectedLayout = layouts.find((item) => item.id === email.layout);
-      const showEventFields = usesEventFields(email.template);
-      const bannerApplicable = isBannerRequired(email.template);
-      const ctaApplicable = usesCta(email.template);
+    // ---- Email_Release: push to brief, build, approve/activate ----
+    // Every call sends process_name plus email_programs[] (one item, the current email) or, for
+    // confirmation and waitlist, event_program[]. Which process runs depends on the step and the
+    // email:
+    //   Push to brief: push_to_brief (pre-event and post-event; the reminder family skips it)
+    //   Build:   build_event_program (confirmation, waitlist), build_reminder_email (reminders,
+    //            cancellation, postponement, last_min, KBYG), build_email_program (everything else)
+    //   Approve: approve_event_program (confirmation, waitlist = Activate), approve_email_program
+    //            (everything else; there is no reminder-specific approve)
+    const EMAIL_RELEASE_TOOL = 'Email_Release';
 
-      const token = {
-        sequence: email.sequence,
-        email_name: email.title,
-        email_type: email.emailType,
-        email_label: email.emailLabel,
-        stage: email.stage,
-        due_date: email.sendDate,
-
-        selected_subject_line: email.subject,
-        selected_preheader_line: email.preheader,
-
-        from_name: email.fromName,
-        reply_to_email_address: email.replyTo,
-
-        body_para_1: normalizeBodyFragment(email.bodyPara1),
-        body_para_2: normalizeBodyFragment(email.bodyPara2),
-        body_para_3: normalizeBodyFragment(email.bodyPara3),
-
-        utm_source: email.utmSource,
-        utm_medium: email.utmMedium,
-        utm_campaign: email.utmCampaign,
-        utm_content: email.utmContent,
-
-        template: email.template,
-        layout: selectedLayout ? selectedLayout.name : email.layout,
-        recipient_greeting: email.salutation,
-
-        task_id: email.taskId || '',
-        task_link: email.taskLink || '',
-        task_name: email.taskName || '',
-      };
-
-      if (ctaApplicable) {
-        token.cta_text = email.cta;
-        token.cta_url = ctaUrlForSend(email);
+    function releaseProcessFor(step, email) {
+      if (step === 'brief') return 'push_to_brief';
+      if (step === 'build') {
+        if (isEventEmail(email)) return 'build_event_program';
+        if (isReminderEmail(email)) return 'build_reminder_email';
+        return 'build_email_program';
       }
+      return isEventEmail(email) ? 'approve_event_program' : 'approve_email_program';
+    }
 
-      if (showEventFields) {
-        token.eyebrow = email.eyebrow;
-        token.event_title = email.eventTitle;
-        token.event_datetime = email.eventDatetime;
-      }
+    // The stage the email reaches when the step succeeds.
+    const RELEASE_STAGE = { brief: 'briefed', build: 'build', approve: 'approved' };
 
-      if (bannerApplicable) {
-        token.banner_image = email.bannerImage;
-        token.source_banner_url = email.sourceBannerUrl;
-      }
+    // true/false from a flag that may arrive as a boolean or as "true"/"false".
+    function flagValue(value) {
+      return value === true || String(value).trim().toLowerCase() === 'true';
+    }
 
+    // One email_programs item for Email_Release: the same fields as save_email_program plus what the
+    // release processes read (brief_id, brief_tab, email_template, email_layout, event_program_id,
+    // the task-state flags and, on approve, the schedule).
+    function releaseEmailProgramItem(email, step, tabTitle, schedule) {
+      const item = emailProgramItem(email, RELEASE_STAGE[step]);
+      const raw = email.rawEmail || {};
+      Object.assign(item, {
+        brief_id: briefDocumentId || '',
+        brief_tab: tabTitle || '',
+        email_template: item.template,
+        email_layout: item.layout,
+        event_program_id: String(marketoProgramId || ''),
+        email_scheduled: flagValue(raw.email_scheduled),
+        audience_secured: flagValue(raw.audience_secured),
+      });
       if (schedule) {
-        token.recipient_time_zone = schedule.recipientTimeZone === true;
-        token.email_schedule_timezone = schedule.timezone || '';
-        token.email_schedule_time = schedule.time || '';
+        item.is_recipient_time_zone = schedule.recipientTimeZone === true;
+        item.schedule_time = schedule.time || '';
+        item.schedule_time_zone = schedule.recipientTimeZone === true ? '' : (schedule.timezone || '');
       }
-
-      return token;
+      return item;
     }
 
-    // Builds the full request body for the Email_Release_Pipeline tool call: tactic/brief identifiers,
-    // the target brief tab, the tokenized form of each email to push, and which process to run
-    // ("brief", "build", or "approve"). Deep-clones the result via JSON round-trip so the
-    // caller gets a plain, detached object.
-    function buildReleasePipelineRequest(emailsToPush, tabTitle, options = {}) {
-      const briefDocId = options.briefDocumentId !== undefined ? options.briefDocumentId : briefDocumentId;
-
-      return JSON.parse(JSON.stringify({
-        tactic_link: tacticLink,
-        brief_document_id: briefDocId,
-        email_brief_tabs: tabTitle || '',
-        marketo_program_id: marketoProgramId,
-        emails: emailsToPush.map((email) => buildEmailToken(email, options.schedule)),
-        process_name: options.processName,
-      }));
+    // One event_program item for build_event_program: CA_* is the confirmation email, CW_* the
+    // waitlist email. The email being built fills its
+    // own prefix; the other one comes from the other event email when it is loaded here.
+    function releaseEventProgramItem(email) {
+      const item = {
+        tactic_id: tacticIdFromLink(tacticLink),
+        event_program_id: String(marketoProgramId || ''),
+        email_type: email.emailType || '',
+        from_name: email.fromName || '',
+        reply_to_email_address: email.replyTo || '',
+      };
+      const ownPrefix = eventContentPrefix(email);
+      const sibling = emails.find((other) => other !== email && isEventEmail(other) && eventContentPrefix(other) !== ownPrefix);
+      [sibling, email].forEach((source) => {
+        if (!source) return;
+        Object.entries(eventContentFields(source)).forEach(([key, value]) => {
+          item[key] = value;
+        });
+      });
+      return item;
     }
 
-    // Unwraps the raw response from the Email_Release_Pipeline tool call into a plain result object
-    // (handling structuredContent, a JSON string in content, a `.result` envelope, and array wrapping).
-    function parseReleasePipelineResponse(raw) {
-      let parsed = raw?.structuredContent;
-
-      if (!parsed) {
-        const text = raw?.content?.find(
-          (item) => typeof item?.text === 'string'
-        )?.text;
-
-        if (text) {
-          try {
-            parsed = JSON.parse(text);
-          } catch {
-            parsed = raw;
-          }
-        }
+    // The full Email_Release request for one email and step ('brief', 'build' or 'approve').
+    function buildReleaseRequest(email, step, options = {}) {
+      const processName = releaseProcessFor(step, email);
+      const request = {
+        process_name: processName,
+        email_programs: [releaseEmailProgramItem(email, step, options.tabTitle, options.schedule)],
+      };
+      if (processName === 'build_event_program') {
+        request.event_program = [releaseEventProgramItem(email)];
       }
-
-      if (parsed == null) {
-        parsed = raw;
+      if (processName === 'approve_event_program') {
+        // The recipe only reads email_programs[0].tactic_link (for its error message).
+        request.email_programs = [{ tactic_id: tacticIdFromLink(tacticLink), tactic_link: tacticLink }];
       }
-
-      if (parsed?.result !== undefined) {
-        parsed = parsed.result;
-      }
-
-      return Array.isArray(parsed) ? parsed[0] : parsed;
+      return JSON.parse(JSON.stringify(request));
     }
 
-    // Email_Utility is the one tool for banner_upload and enhance_with_ai. Every call sends
+    // Calls Email_Release and returns the parsed response, or throws with the recipe's msg.
+    async function callEmailRelease(request) {
+      const result = await window.tacticEmailStudioApp.callServerTool({
+        name: EMAIL_RELEASE_TOOL,
+        arguments: request,
+      });
+      const response = parseUtilitiesResponse(result);
+      // Every process answers with process_flag and msg; only process_flag true is a success.
+      const ok = !result?.isError && !result?.error && utilitySucceeded(response);
+      if (!ok) {
+        throw new Error((response && typeof response.msg === 'string' && response.msg) || 'Email_Release did not confirm success. Please contact MOPs via #ask-mops channel.');
+      }
+      return response;
+    }
+
+    // Email_Utility is the one tool for banner_upload, enhance_with_ai and get_brief_tabs_name. Every call sends
     // process_name plus that process's own inputs. Every response has process_flag (true or "true" on
     // success, false or "false" on failure), a plain-language msg, and on success response_data
     // (an array of one object) holding the result fields.
@@ -6633,14 +6901,70 @@ All emails in this brief have been confirmed and pushed to the brief.
       return first && typeof first === 'object' ? first : {};
     }
 
+    // The brief's tab names come from Email_Utility (process_name "get_brief_tabs_name") with
+    // brief_id = the brief Doc ID or URL. Success: process_flag true and brief_tabs, a list of
+    // {brief_tab_id, brief_tab_name} (empty when the doc has no tabs). Failure: process_flag false
+    // and a plain-language msg ("Email Brief Id is missing", "Error Fetching Brief:..."). The list
+    // is fetched once and kept; a failed fetch is tried again the next time it's needed.
+    const BRIEF_TABS_PROCESS_NAME = 'get_brief_tabs_name';
+    let briefTabsRequest = null;
+
+    // A tab's display name: brief_tab_name, or tab_title from older responses.
+    function briefTabName(tab) {
+      return String((tab && (tab.brief_tab_name || tab.tab_title)) || '').trim();
+    }
+
+    // The brief_tabs list from a get_brief_tabs_name response, wherever the recipe puts it: at the top
+    // level, inside response_data[0], or as response_data itself.
+    function briefTabsFromResponse(response) {
+      if (Array.isArray(response?.brief_tabs)) return response.brief_tabs;
+      const nested = utilityResponseData(response).brief_tabs;
+      if (Array.isArray(nested)) return nested;
+      const data = response?.response_data;
+      if (Array.isArray(data) && data.some((item) => item && 'brief_tab_name' in item)) return data;
+      return [];
+    }
+
+    // Resolves with the brief's tabs, calling Email_Utility the first time. Rejects with the
+    // recipe's msg when the fetch fails.
+    function loadBriefTabs() {
+      if (Array.isArray(emailBriefTabs)) {
+        return Promise.resolve(emailBriefTabs);
+      }
+      if (!briefTabsRequest) {
+        const requestedFor = briefDocumentId;
+        briefTabsRequest = (async () => {
+          const result = await window.tacticEmailStudioApp.callServerTool({
+            name: EMAIL_UTILITY_TOOL,
+            arguments: { process_name: BRIEF_TABS_PROCESS_NAME, brief_id: requestedFor },
+          });
+          const response = parseUtilitiesResponse(result);
+          if (result?.isError || result?.error || !utilitySucceeded(response)) {
+            throw new Error((response && response.msg) || 'Could not read the brief tabs. Please try again.');
+          }
+          const tabs = briefTabsFromResponse(response).filter((tab) => briefTabName(tab));
+          if (requestedFor === briefDocumentId) {
+            emailBriefTabs = tabs;
+          }
+          return tabs;
+        })().finally(() => {
+          briefTabsRequest = null;
+        });
+      }
+      return briefTabsRequest;
+    }
+
     // The tactic ID sent to Email_Utility: the Workfront project ID from the tactic link (the segment
     // after "project", index 8 when the URL is split by "/"), or the link itself when it doesn't have
     // that shape (the recipe accepts a URL too and reads its 9th segment).
     function tacticIdFromLink(link) {
       const value = String(link || '').trim();
-      const segments = value.split(/[?#]/)[0].split('/');
+      // Workfront links keep their path after "#" (https://experience.adobe.com/#/@.../project/<id>/...),
+      // so split the whole link and only trim a query or hash off the ID itself.
+      const segments = value.split('/');
       const index = segments.indexOf('project');
-      return index !== -1 && segments[index + 1] ? segments[index + 1] : value;
+      const id = index !== -1 ? String(segments[index + 1] || '').split(/[?#]/)[0] : '';
+      return id || value;
     }
 
     // The Google Drive link sent to banner_upload. The recipe reads the file ID from the 6th segment of
@@ -6853,7 +7177,7 @@ All emails in this brief have been confirmed and pushed to the brief.
       const matchedLayout = layouts.find((item) => item.name === data.layout || item.id === data.layout);
 
       email.title = data.email_name || email.title;
-      email.emailType = data.email_type || email.emailType;
+      email.emailType = canonicalEmailType(data.email_type || email.emailType);
       email.emailLabel = data.email_label || email.emailLabel;
       email.sendDate = data.due_date || email.sendDate;
 
@@ -6923,15 +7247,17 @@ All emails in this brief have been confirmed and pushed to the brief.
         eyebrow: email.eyebrow,
       };
 
-      const normalizedState = String(data.state || '').toLowerCase();
-      email.persistenceState = data.state || '';
+      // The saved step is "stage" in Email_Repository; older saved data calls it "state".
+      const savedStage = data.stage || data.state || '';
+      const normalizedState = String(savedStage).toLowerCase();
+      email.persistenceState = savedStage;
       email.confirmed = normalizedState === 'briefed' || normalizedState === 'build' || normalizedState === 'approved';
       email.built = normalizedState === 'build' || normalizedState === 'approved';
       email.approved = normalizedState === 'approved';
       email.dirty = false;
       email.saveStatus = (normalizedState === 'draft' || normalizedState === 'briefed' || normalizedState === 'build' || normalizedState === 'approved') ? 'saved' : 'idle';
       email.saveError = '';
-      email.lastSavedSnapshot = buildSaveRequest(email, data.state || 'draft');
+      email.lastSavedSnapshot = buildSaveRequest(email, savedStage || 'draft');
     }
 
     // Validates that a pasted URL looks like a Google Drive/Docs image link (https, drive.google.com or
@@ -7094,35 +7420,269 @@ All emails in this brief have been confirmed and pushed to the brief.
       }
     }
 
-    // Calls Email_Brief_Schema with path "Save" for a single email tagged with the given lifecycle
-    // state (draft/briefed/build), throwing on any failure (tool error or process_flag !== true).
-    // Returns the deep-cloned payload that was sent, so callers can snapshot it.
-    async function saveEmailState(email, state) {
-      const payloadSnapshot = buildSaveRequest(email, state);
+    // ---- Event emails (confirmation and waitlist): Email_Repository save_event_email ----
+    // Request: process_name, tactic_id (required, non-empty) and event_program[], one item per saved
+    // email. Each item holds the event details plus both emails' content: CA_* is the confirmation
+    // email, CW_* the waitlist email. The recipe adds draft_datetime, email_author and tactic_link
+    // itself. Success: process_flag true, msg "Event Email Saved" (the saved item isn't echoed).
+    // Failure: process_flag false, msg "Tactic id is missing".
+    //
+    // Every save inserts a new document, so an item must be complete: the event details and the
+    // other email's content are carried over from the newest saved event email (read once with
+    // read_event_email), falling back to the tactic details, so saving one email never blanks the
+    // other. The other email's content comes from this app when it is loaded here.
+    const EMAIL_REPOSITORY_TOOL = 'Email_Repository';
+    const EVENT_DETAIL_FIELDS = [
+      'event_program_id', 'tactic_name', 'event_name', 'event_description', 'event_location',
+      'event_start_date', 'event_start_time', 'event_end_date', 'event_end_time', 'event_time_zone',
+    ];
+    const EVENT_CONTENT_FIELDS = ['subject_line', 'preheader_text', 'body_para_1', 'body_para_2', 'body_para_3'];
+    let eventEmailBaseline = {}; // by email_type: confirmation, waitlist
+    const eventEmailBaselineRequest = {};
 
-      console.info("[save] calling Email_Brief_Schema with path Save, payload:", payloadSnapshot);
+    // CW_ for the waitlist email, CA_ for confirmation (uppercase in every Email_Repository and
+    // Email_Release field).
+    function eventContentPrefix(email) {
+      return normalizeTypeKey(email && email.emailType) === 'waitlist' ? 'CW_' : 'CA_';
+    }
+
+    // The saved event email for this email's type and the tactic details, from read_event_email,
+    // fetched once per type. Request: process_name, tactic_id and event_program, of which only the
+    // first item's email_type is used (the recipe searches by it). "Event email not found for this
+    // tactic" (process_flag false) just means nothing is saved yet: the save goes ahead with the
+    // app's own values. Any other failure rejects with the recipe's msg; the next save tries again.
+    function loadEventEmailBaseline(email) {
+      const emailType = canonicalEmailType(email.emailType);
+      if (eventEmailBaseline[emailType]) {
+        return Promise.resolve(eventEmailBaseline[emailType]);
+      }
+      if (!eventEmailBaselineRequest[emailType]) {
+        eventEmailBaselineRequest[emailType] = (async () => {
+          const result = await window.tacticEmailStudioApp.callServerTool({
+            name: EMAIL_REPOSITORY_TOOL,
+            arguments: {
+              process_name: 'read_event_email',
+              tactic_id: tacticIdFromLink(tacticLink),
+              event_program: [{ email_type: emailType }],
+            },
+          });
+          const response = parseUtilitiesResponse(result);
+          const notFound = !utilitySucceeded(response) && /not found/i.test(String((response && response.msg) || ''));
+          if (!notFound && (result?.isError || result?.error || !utilitySucceeded(response))) {
+            throw new Error((response && response.msg) || 'Could not read the saved event email. Please try again.');
+          }
+          const rows = notFound ? [] : (Array.isArray(response.event_program) ? response.event_program : [])
+            .filter((row) => row && typeof row === 'object')
+            .sort((a, b) => String(b.draft_datetime || '').localeCompare(String(a.draft_datetime || '')));
+          const schema = !notFound && (Array.isArray(response.email_brief_schema) ? response.email_brief_schema[0] : response.email_brief_schema);
+          const details = schema && Array.isArray(schema.tactic_details) ? schema.tactic_details[0] : null;
+          eventEmailBaseline[emailType] = { latest: rows[0] || {}, tactic: details || {} };
+          return eventEmailBaseline[emailType];
+        })().finally(() => {
+          delete eventEmailBaselineRequest[emailType];
+        });
+      }
+      return eventEmailBaselineRequest[emailType];
+    }
+
+    // One email's content under its CA_/CW_ prefix. The salutation goes back in front of body
+    // paragraph 1 (event emails have no greeting field; loading splits it off again).
+    function eventContentFields(email) {
+      const prefix = eventContentPrefix(email);
+      const salutation = String(email.salutation || '').trim();
+      const para1 = normalizeBodyFragment(email.bodyPara1);
+      return {
+        [prefix + 'subject_line']: email.subject || '',
+        [prefix + 'preheader_text']: email.preheader || '',
+        [prefix + 'body_para_1']: salutation ? '<p>' + esc(salutation) + '</p>' + para1 : para1,
+        [prefix + 'body_para_2']: normalizeBodyFragment(email.bodyPara2),
+        [prefix + 'body_para_3']: normalizeBodyFragment(email.bodyPara3),
+      };
+    }
+
+    // Builds the save_event_email request for one email at the given lifecycle state, sent as stage.
+    function buildEventSaveRequest(email, state, baseline) {
+      const latest = baseline.latest || {};
+      const tactic = baseline.tactic || {};
+      const pick = (field, fallback) => {
+        const saved = latest[field];
+        return saved !== undefined && saved !== null && saved !== '' ? String(saved) : String(fallback || '');
+      };
+      const tacticId = tacticIdFromLink(tacticLink);
+
+      const item = {
+        event_program_id: pick('event_program_id', tactic.event_program_id || marketoProgramId),
+        tactic_id: tacticId,
+        tactic_name: pick('tactic_name', tactic.tactic_title || tacticTitle),
+        event_name: pick('event_name', tactic.event_name),
+        event_description: pick('event_description', tactic.event_description),
+        event_location: pick('event_location', tactic.event_location),
+        event_start_date: pick('event_start_date', tactic.event_start_date),
+        event_start_time: pick('event_start_time', ''),
+        event_end_date: pick('event_end_date', tactic.event_end_date),
+        event_end_time: pick('event_end_time', ''),
+        event_time_zone: pick('event_time_zone', ''),
+        stage: state,
+        email_type: email.emailType || '',
+      };
+
+      // Both prefixes start from the newest saved document, then the other event email loaded in this
+      // app (if any), then this email.
+      ['CA_', 'CW_'].forEach((prefix) => {
+        EVENT_CONTENT_FIELDS.forEach((field) => {
+          item[prefix + field] = pick(prefix + field, '');
+        });
+      });
+      const ownPrefix = eventContentPrefix(email);
+      const sibling = emails.find((other) => other !== email && isEventEmail(other) && eventContentPrefix(other) !== ownPrefix);
+      if (sibling) {
+        Object.assign(item, eventContentFields(sibling));
+      }
+      Object.assign(item, eventContentFields(email));
+
+      return JSON.parse(JSON.stringify({
+        process_name: 'save_event_email',
+        tactic_id: tacticId,
+        event_program: [item],
+      }));
+    }
+
+    // Saves a confirmation or waitlist email with save_event_email. Throws with the recipe's msg on
+    // failure. Returns the payload that was sent, like the email program save.
+    async function saveEventEmailState(email, state) {
+      const baseline = await loadEventEmailBaseline(email);
+      const payloadSnapshot = buildEventSaveRequest(email, state, baseline);
+      if (!payloadSnapshot.tactic_id) {
+        throw new Error('Tactic id is missing');
+      }
+
       const result = await window.tacticEmailStudioApp.callServerTool({
-        name: 'Email_Brief_Schema',
+        name: EMAIL_REPOSITORY_TOOL,
         arguments: payloadSnapshot,
       });
-      console.info("[save] Email_Brief_Schema raw response:", result);
+      const response = parseUtilitiesResponse(result);
+      if (result?.isError || result?.error || !utilitySucceeded(response)) {
+        throw new Error((response && response.msg) || saveFallbackMessage);
+      }
 
-      const response = parseSaveResponse(result);
-      console.info("[save] Email_Brief_Schema unwrapped result:", response);
+      // Later saves carry this content forward without reading again.
+      eventEmailBaseline[canonicalEmailType(email.emailType)] = { ...baseline, latest: payloadSnapshot.event_program[0] };
+      return payloadSnapshot;
+    }
 
-      if (
-        result?.isError ||
-        result?.error ||
-        !response ||
-        response.process_flag !== true
-      ) {
-        throw new Error(response?.msg || saveFallbackMessage);
+    // ---- Email program emails (everything except confirmation and waitlist): Email_Repository
+    // save_email_program ----
+    // Request: process_name, tactic_id (required, non-empty) and email_programs[], one item per saved
+    // email. The recipe adds draft_datetime and email_author itself. Success: process_flag true, msg
+    // "Email Saved". Failure: process_flag false, msg "Tactic id is missing"; a failed insert can
+    // return nothing at all.
+    function emailProgramItem(email, state) {
+      const selectedLayout = layouts.find((item) => item.id === email.layout);
+      const raw = email.rawEmail || {};
+      const tacticId = tacticIdFromLink(tacticLink);
+      const salutation = String(email.salutation || '').trim();
+      const para1 = normalizeBodyFragment(email.bodyPara1);
+      const schedule = state === 'approved' ? email.approvalSchedule : null;
+
+      const item = {
+        template: email.template || '',
+        layout: selectedLayout ? selectedLayout.name : (email.layout || ''),
+        source_banner_url: email.sourceBannerUrl || '',
+        banner_image_url: email.bannerImage || '',
+
+        sequence: email.sequence,
+        email_name: email.title || '',
+        email_type: email.emailType || '',
+        email_label: email.emailLabel || '',
+        email_launch_date: email.sendDate || '',
+        // Only known once the email is approved: the launch date plus the approved send time.
+        send_datetime: schedule && schedule.time && email.sendDate ? email.sendDate + ' ' + schedule.time : '',
+        stage: state,
+
+        tactic_id: tacticId,
+        tactic_name: tacticTitle || '',
+        tactic_link: tacticLink,
+        email_program_id: String(raw.email_program_id || ''),
+        email_program_name: String(raw.email_program_name || ''),
+
+        task_name: email.taskName || '',
+        task_id: email.taskId || '',
+        task_link: email.taskLink || '',
+
+        from_name: email.fromName || '',
+        reply_to_email_address: email.replyTo || '',
+
+        subject_line: email.subject || '',
+        subject_line_1: email.subjectSourceOptions[0] || '',
+        subject_line_2: email.subjectSourceOptions[1] || '',
+        subject_line_3: email.subjectSourceOptions[2] || '',
+        selected_subject_line: email.subject || '',
+        selected_subject_line_index: selectedOptionIndex(email.subject, email.subjectSourceOptions),
+
+        preheader_text: email.preheader || '',
+        preheader_text_1: email.preheaderSourceOptions[0] || '',
+        preheader_text_2: email.preheaderSourceOptions[1] || '',
+        preheader_text_3: email.preheaderSourceOptions[2] || '',
+        selected_preheader_text: email.preheader || '',
+        selected_preheader_text_index: selectedOptionIndex(email.preheader, email.preheaderSourceOptions),
+
+        eyebrow: email.eyebrow || '',
+        event_name: email.eventTitle || '',
+        event_datetime: email.eventDatetime || '',
+        // No greeting field: the salutation goes back in front of paragraph 1 (loading splits it off).
+        body_para_1: salutation ? '<p>' + esc(salutation) + '</p>' + para1 : para1,
+        body_para_2: normalizeBodyFragment(email.bodyPara2),
+        body_para_3: normalizeBodyFragment(email.bodyPara3),
+        cta_text: email.cta || '',
+        cta_url: ctaUrlForSend(email),
+
+        utm_source: email.utmSource || '',
+        utm_medium: email.utmMedium || '',
+        utm_campaign: email.utmCampaign || '',
+        utm_content: email.utmContent || '',
+      };
+
+      return item;
+    }
+
+    function buildEmailProgramSaveRequest(email, state) {
+      return JSON.parse(JSON.stringify({
+        process_name: 'save_email_program',
+        tactic_id: tacticIdFromLink(tacticLink),
+        email_programs: [emailProgramItem(email, state)],
+      }));
+    }
+
+    // Saves one email at the given lifecycle state (draft/briefed/build/approved), throwing on any
+    // failure. Email program emails use Email_Repository save_email_program; confirmation and
+    // waitlist emails use save_event_email (saveEventEmailState). Returns the payload that was sent,
+    // so callers can snapshot it.
+    async function saveEmailState(email, state) {
+      if (isEventEmail(email)) {
+        return saveEventEmailState(email, state);
+      }
+
+      const payloadSnapshot = buildEmailProgramSaveRequest(email, state);
+      if (!payloadSnapshot.tactic_id) {
+        throw new Error('Tactic id is missing');
+      }
+
+      const result = await window.tacticEmailStudioApp.callServerTool({
+        name: EMAIL_REPOSITORY_TOOL,
+        arguments: payloadSnapshot,
+      });
+      const response = parseUtilitiesResponse(result);
+
+      // A failed insert can end the recipe with no response at all, so anything but process_flag
+      // true counts as a failed save.
+      if (result?.isError || result?.error || !utilitySucceeded(response)) {
+        throw new Error((response && response.msg) || saveFallbackMessage);
       }
 
       return payloadSnapshot;
     }
 
-    // Saves one email's current state via Email_Brief_Schema (no-op if it's already built/approved,
+    // Saves one email's current state via Email_Repository (no-op if it's already built/approved,
     // mid-save, or has no unsaved changes), updating its saveStatus/saveError and clearing the dirty
     // flag on success. A manual save always writes state "draft" — including for an email that was
     // already pushed to the brief, since editing it after that push means the brief's content is now
@@ -7221,7 +7781,7 @@ All emails in this brief have been confirmed and pushed to the brief.
 
         const optionsContainer = briefTabModal.querySelector('[data-tab-modal-options]');
         optionsContainer.innerHTML = '<select class="task-select" data-tab-modal-select aria-label="Brief tab">'
-          + tabs.map((tab) => '<option value="' + esc(tab.tab_title || '') + '">' + esc(tab.tab_title || 'Untitled tab') + '</option>').join('')
+          + tabs.map((tab) => '<option value="' + esc(briefTabName(tab)) + '">' + esc(briefTabName(tab) || 'Untitled tab') + '</option>').join('')
           + '</select>';
 
         const selectEl = optionsContainer.querySelector('[data-tab-modal-select]');
@@ -7257,13 +7817,13 @@ All emails in this brief have been confirmed and pushed to the brief.
     // Determines which brief tab to push email content into: reuses a previously chosen tab if there
     // is one, auto-selects the sole tab if there's only one option, prompts the user to choose when
     // there are multiple tabs, or returns '' if there are no tabs at all. Returns null if the user
-    // cancels the picker.
+    // cancels the picker. Throws with the recipe's msg when the tabs can't be fetched.
     async function resolveBriefTab() {
       if (selectedBriefTab) {
         return selectedBriefTab;
       }
 
-      const tabs = Array.isArray(emailBriefTabs) ? emailBriefTabs : [];
+      const tabs = await loadBriefTabs();
 
       if (tabs.length > 1) {
         const chosen = await promptForBriefTab(tabs);
@@ -7275,7 +7835,7 @@ All emails in this brief have been confirmed and pushed to the brief.
       }
 
       if (tabs.length === 1) {
-        selectedBriefTab = tabs[0].tab_title || '';
+        selectedBriefTab = briefTabName(tabs[0]);
         return selectedBriefTab;
       }
 
@@ -7284,18 +7844,24 @@ All emails in this brief have been confirmed and pushed to the brief.
 
     // Resolves the brief tab for Approve without ever showing the tab picker: reuses a tab already
     // chosen earlier in this session (from a push/build), otherwise silently falls back to the first
-    // tab in the Pull response (or '' if there are none). Approve doesn't need to ask, since the tab
-    // choice only matters for which tab the content gets written into on push/build.
-    function resolveBriefTabForApproval() {
+    // tab from get_brief_tabs_name (or '' if there are none, or the fetch fails, as before when the
+    // brief had no tabs). Approve doesn't need to ask, since the tab choice only matters for which
+    // tab the content gets written into on push/build.
+    async function resolveBriefTabForApproval() {
       if (selectedBriefTab) {
         return selectedBriefTab;
       }
-      const tabs = Array.isArray(emailBriefTabs) ? emailBriefTabs : [];
-      return tabs.length ? (tabs[0].tab_title || '') : '';
+      try {
+        const tabs = await loadBriefTabs();
+        return tabs.length ? briefTabName(tabs[0]) : '';
+      } catch (error) {
+        console.error('Could not read the brief tabs', error);
+        return '';
+      }
     }
 
-    // Pushes the current email to the brief by calling Email_Release_Pipeline with process_name
-    // "brief". Resolves the
+    // Pushes the current email to the brief by calling Email_Release with process_name
+    // "push_to_brief". Resolves the
     // target brief tab first, bails out if nothing is eligible or the user cancels the tab picker, and
     // marks the targeted emails as confirmed and advances to the next unconfirmed email on success.
     async function pushToBrief() {
@@ -7309,37 +7875,26 @@ All emails in this brief have been confirmed and pushed to the brief.
         return;
       }
 
-      const tabTitle = await resolveBriefTab();
+      let tabTitle;
+      try {
+        tabTitle = await resolveBriefTab();
+      } catch (error) {
+        console.error(error);
+        document.querySelector('[data-settings-status]').textContent = error.message;
+        return;
+      }
       if (tabTitle === null) {
         return;
       }
 
       const targetIds = targets.map((email) => email.id);
-      const payload = buildReleasePipelineRequest(targets, tabTitle, {
-        processName: 'brief',
-      });
+      const payload = buildReleaseRequest(targets[0], 'brief', { tabTitle });
 
       confirmInFlight = true;
       render();
 
       try {
-        const result = await window.tacticEmailStudioApp.callServerTool({
-          name: 'Email_Release_Pipeline',
-          arguments: payload,
-        });
-
-        const response = parseReleasePipelineResponse(result);
-
-        if (
-          result?.isError ||
-          result?.error ||
-          !response ||
-          response.flag !== true
-        ) {
-          throw new Error(
-            response?.msg || 'Email_Release_Pipeline did not confirm success'
-          );
-        }
+        await callEmailRelease(payload);
 
         targetIds.forEach((id) => {
           const submittedEmail = emails.find((item) => item.id === id);
@@ -7374,7 +7929,8 @@ All emails in this brief have been confirmed and pushed to the brief.
 
     document.querySelector('[data-confirm]').addEventListener('click', () => pushToBrief());
 
-    // Handles clicking "Build Email": calls Email_Release_Pipeline with process_name "build" for the
+    // Handles clicking "Build Email": calls Email_Release (build_email_program, build_reminder_email or
+    // build_event_program, see releaseProcessFor) for the
     // current (already-confirmed) email to trigger the actual build, showing progress/error/success
     // status messages along the way.
     async function handleBuildEmailClick() {
@@ -7389,32 +7945,25 @@ All emails in this brief have been confirmed and pushed to the brief.
 
       // Reminder emails never go through the brief, so Build must not ask which brief tab to use:
       // resolve it silently (same as Approve). Other emails still get the tab picker when needed.
-      const tabTitle = isReminderEmail(email) ? resolveBriefTabForApproval() : await resolveBriefTab();
+      let tabTitle;
+      try {
+        tabTitle = isReminderEmail(email) ? await resolveBriefTabForApproval() : await resolveBriefTab();
+      } catch (error) {
+        console.error(error);
+        document.querySelector('[data-settings-status]').textContent = error.message;
+        return;
+      }
       if (tabTitle === null) {
         return;
       }
 
-      const payload = buildReleasePipelineRequest([email], tabTitle, { processName: 'build' });
+      const payload = buildReleaseRequest(email, 'build', { tabTitle });
 
       buildInFlight = true;
       render();
 
       try {
-        const result = await window.tacticEmailStudioApp.callServerTool({
-          name: 'Email_Release_Pipeline',
-          arguments: payload,
-        });
-
-        const response = parseReleasePipelineResponse(result);
-
-        if (
-          result?.isError ||
-          result?.error ||
-          !response ||
-          response.flag !== true
-        ) {
-          throw new Error(response?.msg || 'Email_Release_Pipeline did not confirm success');
-        }
+        await callEmailRelease(payload);
 
         email.built = true;
         buildInFlight = false;
@@ -7640,6 +8189,12 @@ All emails in this brief have been confirmed and pushed to the brief.
       const popover = document.querySelector('[data-approval-popover]');
       // Reminder emails can't use the "Recipient time zone" option: hide the tab switcher (only
       // "Set time" remains). Other emails get both tabs back (the popover is shared between emails).
+      // Event emails (confirmation, waitlist) only confirm activation: no time, no time zone.
+      const activate = isEventEmail(current());
+      document.querySelector('#approval-popover-title').textContent = activate ? 'Activate this autoresponder?' : 'Approve';
+      document.querySelector('[data-approval-subtitle]').hidden = activate;
+      document.querySelector('[data-approval-schedule]').hidden = activate;
+      document.querySelector('[data-approval-confirm]').textContent = approveStepWords(current()).verb;
       const reminder = isReminderEmail(current());
       const segment = document.querySelector('.approval-segment');
       if (segment) {
@@ -7663,7 +8218,8 @@ All emails in this brief have been confirmed and pushed to the brief.
       document.querySelector('[data-approval-feedback]').textContent = '';
     }
 
-    // Calls Email_Release_Pipeline with process_name "approve" for the current email, carrying the
+    // Calls Email_Release (approve_email_program, or approve_event_program for an autoresponder) for
+    // the current email, carrying the
     // chosen schedule (a fixed hour/minute/time zone, or a flag that recipients should each get it in
     // their own local time — the due date itself is unchanged, only the time-of-day/zone is new here).
     // On success, records the email's state as "approved" via Email_Brief_Schema and locks it from
@@ -7696,35 +8252,21 @@ All emails in this brief have been confirmed and pushed to the brief.
       }
 
       const feedback = document.querySelector('[data-approval-feedback]');
-      const tabTitle = resolveBriefTabForApproval();
+      approvalInFlight = true;
+      const tabTitle = await resolveBriefTabForApproval();
+      approvalInFlight = false;
 
-      const payload = buildReleasePipelineRequest([email], tabTitle, {
-        processName: 'approve',
-        schedule,
-      });
+      const payload = buildReleaseRequest(email, 'approve', { tabTitle, schedule });
 
       approvalInFlight = true;
       document.querySelector('[data-approval-confirm]').disabled = true;
       feedback.textContent = '';
 
       try {
-        const result = await window.tacticEmailStudioApp.callServerTool({
-          name: 'Email_Release_Pipeline',
-          arguments: payload,
-        });
-
-        const response = parseReleasePipelineResponse(result);
-
-        if (
-          result?.isError ||
-          result?.error ||
-          !response ||
-          response.flag !== true
-        ) {
-          throw new Error(response?.msg || 'Email_Release_Pipeline did not confirm success');
-        }
+        await callEmailRelease(payload);
 
         email.approved = true;
+        email.approvalSchedule = schedule; // saved as send_datetime with the approved state
         approvalInFlight = false;
         document.querySelector('[data-approval-confirm]').disabled = false;
         closeApprovalPopover();
@@ -7799,6 +8341,11 @@ All emails in this brief have been confirmed and pushed to the brief.
       tzInput.addEventListener('blur', () => setTimeout(hideApprovalZoneList, 120));
 
       document.querySelector('[data-approval-confirm]').addEventListener('click', () => {
+        // Activating an autoresponder sends approve with no schedule.
+        if (isEventEmail(current())) {
+          submitApproval(null);
+          return;
+        }
         if (approvalTab === 'recipient' && !isReminderEmail(current())) {
           const recipientHour = document.querySelector('[data-approval-hour]').value;
           const recipientMinute = document.querySelector('[data-approval-minute]').value;
@@ -7834,26 +8381,36 @@ All emails in this brief have been confirmed and pushed to the brief.
 
     initApprovalControls();
 
-    // Groups a flat array of email brief rows (which may hold multiple saved versions per sequence)
-    // by sequence number, each group sorted most-recent-first by draft_datetime, so index 0 of any
-    // group is always the latest saved version for that email.
-    function groupVariantsBySequence(rows) {
-      const bySequence = new Map();
+    // What identifies one email across loads and saves: its type plus its sequence. Sequence alone
+    // isn't enough, because it counts within each type (pre_event 1, reminder-7D 1 and
+    // post_event_attendee 1 are three different emails). The type is compared in its lookup form,
+    // so reminder-7D and reminder_7d are the same email.
+    function emailKey(row) {
+      const type = normalizeTypeKey(canonicalEmailType(row && (row.email_type !== undefined ? row.email_type : row.emailType)));
+      const sequence = Number(row && row.sequence);
+      return (type || 'email') + '-' + String(Number.isFinite(sequence) ? sequence : 0).padStart(2, '0');
+    }
+
+    // Groups a flat array of email rows (old and new saved versions of each email) by emailKey, each
+    // group sorted most-recent-first by draft_datetime, so index 0 of any group is always the latest
+    // saved version of that email.
+    function groupVariantsByEmail(rows) {
+      const byEmail = new Map();
       // Each Mongo document wraps its email(s) in an `emails` array; unwrap to flat email rows.
       const flatRows = (rows || []).flatMap((row) =>
         Array.isArray(row?.emails) ? row.emails : [row]
       );
       flatRows.forEach((row) => {
-        const key = Number(row.sequence);
-        if (!bySequence.has(key)) {
-          bySequence.set(key, []);
+        const key = emailKey(row);
+        if (!byEmail.has(key)) {
+          byEmail.set(key, []);
         }
-        bySequence.get(key).push(row);
+        byEmail.get(key).push(row);
       });
-      bySequence.forEach((group) => {
+      byEmail.forEach((group) => {
         group.sort((a, b) => new Date(b.draft_datetime || 0) - new Date(a.draft_datetime || 0));
       });
-      return bySequence;
+      return byEmail;
     }
 
     // Collects tactic identity (link, title, author, marketo program) and the full list of tactic
@@ -7944,11 +8501,11 @@ All emails in this brief have been confirmed and pushed to the brief.
         applyMetadataFromResponse(response);
 
         const savedEmails = Array.isArray(response.emails) ? response.emails : [];
-        const variantsBySequence = groupVariantsBySequence(savedEmails);
+        const variantsByEmail = groupVariantsByEmail(savedEmails);
         let matched = 0;
 
         emails.forEach((email) => {
-          const candidates = variantsBySequence.get(Number(email.sequence)) || [];
+          const candidates = variantsByEmail.get(emailKey(email)) || [];
           email.savedVariants = candidates;
 
           const saved = candidates[0];
@@ -8014,18 +8571,24 @@ All emails in this brief have been confirmed and pushed to the brief.
         '';
       tacticTasks = tacticInfo.tacticTasks;
       briefDocumentId = payload.brief_document_id || '';
-      emailBriefTabs = payload.email_brief_tabs !== undefined ? payload.email_brief_tabs : null;
+      // Brief tabs come from Email_Utility get_brief_tabs_name (loadBriefTabs), not the load payload.
+      // Start the fetch now so the tab picker is ready by the time someone pushes or builds.
+      emailBriefTabs = null;
+      eventEmailBaseline = {}; // read again for this tactic on the next event email save
+      if (briefDocumentId) {
+        loadBriefTabs().catch((error) => console.error('Could not read the brief tabs', error));
+      }
       marketoProgramId = tacticInfo.marketoProgramId;
       tacticTitle = tacticInfo.tacticTitle;
       taskAuthor = tacticInfo.taskAuthor;
 
-      const variantsBySequence = groupVariantsBySequence(rawRows);
-      const rows = Array.from(variantsBySequence.values()).map((group) => group[0]);
+      const variantsByEmail = groupVariantsByEmail(rawRows);
+      const rows = Array.from(variantsByEmail.values()).map((group) => group[0]);
 
       const sortedRows = rows
         .slice()
         .sort((left, right) =>
-          emailDisplayRank(left.email_type) - emailDisplayRank(right.email_type)
+          emailDisplayRank(canonicalEmailType(left.email_type)) - emailDisplayRank(canonicalEmailType(right.email_type))
           || Number(left.sequence) - Number(right.sequence));
 
       emails = sortedRows.map(normalizeEmail);
@@ -8037,7 +8600,7 @@ All emails in this brief have been confirmed and pushed to the brief.
         // normalizeEmail doesn't know about the saved `state` field, so without this every email
         // would start as "Browsing" on load even if it was already confirmed/built/approved.
         hydrateEmailFromSavedState(email, sortedRows[index]);
-        email.savedVariants = variantsBySequence.get(Number(email.sequence)) || [];
+        email.savedVariants = variantsByEmail.get(emailKey(email)) || [];
       });
       currentId = emails[0].id;
       render();

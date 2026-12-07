@@ -12,12 +12,34 @@
         "const": "read_event_email"
       },
       "tactic_id": {
-        "type": "string"
+        "type": "string",
+        "description": "Plain ID or Workfront URL; with '/', the recipe uses the 9th '/'-separated segment. Must be non-empty."
+      },
+      "event_program": {
+        "type": "array",
+        "minItems": 1,
+        "description": "Only the first item's email_type is used (the search is by it). Empty or missing makes the search step fail.",
+        "items": {
+          "type": "object",
+          "properties": {
+            "email_type": {
+              "type": "string",
+              "enum": [
+                "confirmation",
+                "waitlist"
+              ]
+            }
+          },
+          "required": [
+            "email_type"
+          ]
+        }
       }
     },
     "required": [
       "process_name",
-      "tactic_id"
+      "tactic_id",
+      "event_program"
     ]
   },
   "output": {
@@ -340,5 +362,5 @@
       "process_flag"
     ]
   },
-  "notes": "All fields are strings unless typed. Only process_name and tactic_id are required in the request; only process_flag is required in the response. The recipe fills email_scheduled, audience_secured and is_recipient_time_zone with string-formatted values although the schema says boolean: accept true/false or 'true'/'false'. Writes add an email_author field from the calling user (not part of the skill input). Response mapping leaves out email_type, stage and draft_datetime in some places; check before depending on them. Waitlist content prefix is CW_ (CA_ is confirmation)."
+  "notes": "All fields are strings unless typed. Only process_name and tactic_id are required in the request; only process_flag is required in the response. The recipe fills email_scheduled, audience_secured and is_recipient_time_zone with string-formatted values although the schema says boolean: accept true/false or 'true'/'false'. Writes add an email_author field from the calling user (not part of the skill input). Response mapping leaves out email_type, stage and draft_datetime in some places; check before depending on them. Waitlist content prefix is CW_ (CA_ is confirmation). Cases: tactic_id empty -> process_flag false, msg 'Tactic id is missing'; found -> true, 'Event email found', event_program from the first stored document (stage is read from the stored state) plus email_brief_schema from Tactic_Brief; no match -> false, 'Event email not found for this tactic'. Placeholder event_program items have every field null."
 }
