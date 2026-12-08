@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "tool": "Email_Brief_Builder",
+  "description": "Brief app. Called only after build_email_brief returns process_flag true. The app loads the brief itself with Email_Utility / get_email_brief.",
+  "input_status": "confirmed",
+  "input": {
+    "type": "object",
+    "properties": {
+      "tactic_id": {
+        "type": "string",
+        "description": "The selected tactic: the raw Workfront project ID (e.g. 6b0fe8f300362443bb85becb49f492aa) or its permalink; the tool extracts the ID from a permalink."
+      }
+    },
+    "required": [
+      "tactic_id"
+    ]
+  },
+  "output_status": "confirmed",
+  "output": {
+    "type": "object",
+    "properties": {
+      "process_flag": {
+        "type": "boolean",
+        "description": "true only for a valid Email Send tactic that has email tasks."
+      },
+      "tactic_id": {
+        "type": "string",
+        "description": "The resolved tactic ID. Returned for a valid tactic and for one with no email task; not for an invalid ID."
+      },
+      "msg": {
+        "type": "string",
+        "enum": [
+          "Valid tactic",
+          "No email task",
+          "Invalid tactic Id"
+        ]
+      }
+    },
+    "required": [
+      "process_flag"
+    ]
+  },
+  "notes": [
+    "The app shows its own eligibility message from get_email_brief's number_of_email; it does not use this tool's msg."
+  ]
+}

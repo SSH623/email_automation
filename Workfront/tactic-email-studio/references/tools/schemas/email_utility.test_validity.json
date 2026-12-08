@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "tool": "Email_Utility",
+  "process_name": "test_validity",
+  "description": "Validate the tactic. First call of every request. Failure msg goes to the stop message.",
+  "input_status": "confirmed",
+  "output_status": "confirmed",
+  "input": {
+    "type": "object",
+    "properties": {
+      "process_name": {
+        "const": "test_validity"
+      },
+      "tactic_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "process_name",
+      "tactic_id"
+    ],
+    "additionalProperties": false
+  },
+  "output": {
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "process_flag": {
+            "const": true
+          },
+          "msg": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "process_flag",
+          "msg"
+        ],
+        "additionalProperties": true
+      },
+      {
+        "type": "object",
+        "properties": {
+          "process_flag": {
+            "const": false
+          },
+          "msg": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "process_flag",
+          "msg"
+        ]
+      }
+    ]
+  }
+}

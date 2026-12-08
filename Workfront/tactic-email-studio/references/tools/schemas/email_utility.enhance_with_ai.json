@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "tool": "Email_Utility",
+  "process_name": "enhance_with_ai",
+  "description": "Rewrites one piece of text through the Glean agent. Called by the Brief Builder app, not the skill.",
+  "input_status": "confirmed",
+  "output_status": "confirmed",
+  "input": {
+    "type": "object",
+    "properties": {
+      "process_name": { "const": "enhance_with_ai" },
+      "msg": { "type": "string", "description": "The text to enhance." }
+    },
+    "required": ["process_name"]
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "process_flag": { "type": "boolean" },
+      "msg": { "type": "string", "description": "The enhanced text on success; \"Error\" on failure." },
+      "response_data": { "type": "array", "items": { "type": "object", "properties": { "enahnced_text": { "type": "string" } } } }
+    },
+    "required": ["process_flag"]
+  },
+  "notes": ["The recipe spells response_data.enahnced_text this way."]
+}

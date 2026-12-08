@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "tool": "Email_Utility",
+  "process_name": "add_task",
+  "description": "Create one email task. One call per task, sequential. No task_type, label or count.",
+  "input_status": "confirmed",
+  "output_status": "unconfirmed",
+  "input": {
+    "type": "object",
+    "properties": {
+      "process_name": {
+        "const": "add_task"
+      },
+      "tactic_id": {
+        "type": "string"
+      },
+      "email_type": {
+        "type": "string",
+        "description": "pre_event, post_event_registrant, post_event_attendee, reminder-{N}D, reminder-{N}H, cancellation, postponement, KBYG, last_min"
+      }
+    },
+    "required": [
+      "process_name",
+      "tactic_id",
+      "email_type"
+    ],
+    "additionalProperties": false
+  },
+  "output": {
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "process_flag": {
+            "const": true
+          },
+          "msg": {
+            "type": "string"
+          },
+          "task_id": {
+            "type": "string"
+          },
+          "task_link": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "process_flag",
+          "msg"
+        ],
+        "additionalProperties": true
+      },
+      {
+        "type": "object",
+        "properties": {
+          "process_flag": {
+            "const": false
+          },
+          "msg": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "process_flag",
+          "msg"
+        ]
+      }
+    ]
+  },
+  "notes": "The email_type is written into the task name. The tool does not fail on any of these values. Output unconfirmed. Retry once on failure, then CR-02."
+}

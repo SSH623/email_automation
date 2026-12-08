@@ -3529,6 +3529,30 @@ All emails in this brief have been confirmed and pushed to the brief.
       return /[֐-ࣿ]/.test(String(value || ''));
     }
 
+    // The editor saves each bullet as <li><p>text</p></li>. Email clients (Gmail, Outlook) give that
+    // inner <p> their default ~1em top and bottom margin, so lists look double-spaced in the sent email
+    // even though the preview shows them tight. This removes the <p> wrappers directly inside each <li>,
+    // keeping their content: <li><p>text</p></li> becomes <li>text</li>. When a bullet holds several
+    // paragraphs, a <br> is put between them so the line breaks are kept. A dir attribute on the <p> is
+    // moved to the <li>. Nested lists inside a bullet are left as they are.
+    function unwrapListItemParagraphs(root) {
+      root.querySelectorAll('li').forEach((item) => {
+        Array.from(item.children).forEach((child) => {
+          if (child.tagName !== 'P') {
+            return;
+          }
+          if (child.getAttribute('dir') && !item.getAttribute('dir')) {
+            item.setAttribute('dir', child.getAttribute('dir'));
+          }
+          const next = child.nextElementSibling;
+          if (next && next.tagName === 'P') {
+            child.after(document.createElement('br'));
+          }
+          child.replaceWith(...Array.from(child.childNodes));
+        });
+      });
+    }
+
     // Prepares a raw body fragment (plain text or HTML) for storage/display: wraps plain text in a <p>
     // (escaping it and converting newlines to <br>) or sanitizes existing HTML, then tags top-level
     // elements with dir="rtl" if the content is right-to-left.
@@ -3541,6 +3565,7 @@ All emails in this brief have been confirmed and pushed to the brief.
         : `<p>${esc(raw).replace(/\r?\n/g, '<br>')}</p>`;
 
       const documentFragment = new DOMParser().parseFromString(html, 'text/html');
+      unwrapListItemParagraphs(documentFragment.body);
 
       if (containsRtl(documentFragment.body.textContent)) {
         Array.from(documentFragment.body.children).forEach((element) => {
@@ -3631,6 +3656,215 @@ All emails in this brief have been confirmed and pushed to the brief.
       const raw = String(value || '');
       const containsMarkup = /<\/?(a|b|br|caption|em|i|li|ol|p|s|span|strong|table|tbody|td|th|thead|tfoot|tr|u|ul)(\s|>)/i.test(raw);
       return containsMarkup ? sanitizeRichHtml(raw) : esc(raw).replace(/\r?\n/g, '<br>');
+    }
+
+    // ---- Spaces and blank lines in preview text ---------------------------------------------
+    // The editor shows every space and blank line, but HTML (the preview and the sent email) collapses
+    // them. So text has two forms:
+    //   - stored form (email fields, preview, saved drafts): extra spaces are non-breaking spaces, a
+    //     blank line is <p><br></p>, and a line break at the end of a block has a second <br> after it.
+    //   - editor form: plain spaces, empty <p>, and no extra <br>.
+    // toStoredHtml / toEditorHtml convert between the two, and converting back and forth is stable.
+    const NBSP = '\u00a0';
+    const inlineTags = new Set(['A', 'B', 'CODE', 'EM', 'I', 'S', 'SPAN', 'STRONG', 'U']);
+    // Tiptap otherwise collapses spaces whenever it loads text.
+    const editorParseOptions = { preserveWhitespace: true };
+
+    // Splits a DOM tree into runs of text that sit on one line: each run is an array of text nodes, cut
+    // at every block edge and <br>. Also returns the <br> elements that are the last thing in a block.
+    function textRunsOf(root) {
+      const runs = [];
+      const trailingBreaks = [];
+      let run = [];
+      let lastBreak = null;
+      const endRun = () => {
+        if (run.length) runs.push(run);
+        run = [];
+      };
+      const endBlock = () => {
+        endRun();
+        if (lastBreak) trailingBreaks.push(lastBreak);
+        lastBreak = null;
+      };
+      const visit = (node) => {
+        if (node.nodeType === Node.TEXT_NODE) {
+          run.push(node);
+          if (/[^ \t\r\n\f]/.test(node.data)) lastBreak = null;
+        } else if (node.nodeType === Node.ELEMENT_NODE) {
+          if (node.tagName === 'BR') {
+            endRun();
+            lastBreak = node;
+          } else if (inlineTags.has(node.tagName)) {
+            Array.from(node.childNodes).forEach(visit);
+          } else {
+            endBlock();
+            Array.from(node.childNodes).forEach(visit);
+            endBlock();
+          }
+        }
+      };
+      Array.from(root.childNodes).forEach(visit);
+      endBlock();
+      return { runs, trailingBreaks };
+    }
+
+    // Rewrites the text of one run (its text nodes joined together) and puts each character back in the
+    // node it came from. mapChars gets an array of { char, node } and returns the ones to keep.
+    function rewriteRun(run, mapChars) {
+      const chars = [];
+      run.forEach((node) => {
+        node.data.split('').forEach((char) => chars.push({ char, node }));
+      });
+      const kept = mapChars(chars);
+      run.forEach((node) => {
+        node.data = kept.filter((item) => item.node === node).map((item) => item.char).join('');
+      });
+    }
+
+    // Collapses plain whitespace the way HTML does, including at the start and end of the run.
+    function collapseChars(chars) {
+      const collapsed = [];
+      chars.forEach((item) => {
+        const char = /[ \t\r\n\f]/.test(item.char) ? ' ' : item.char;
+        const previous = collapsed[collapsed.length - 1];
+        if (char === ' ' && (!previous || previous.char === ' ')) return;
+        collapsed.push({ char, node: item.node });
+      });
+      if (collapsed.length && collapsed[collapsed.length - 1].char === ' ') collapsed.pop();
+      return collapsed;
+    }
+
+    // Calls handle(items, isEdge) for every stretch of plain/non-breaking spaces in a run. isEdge is
+    // true at the start or end of the run.
+    function eachSpaceStretch(chars, handle) {
+      let start = 0;
+      while (start < chars.length) {
+        if (chars[start].char !== ' ' && chars[start].char !== NBSP) {
+          start += 1;
+          continue;
+        }
+        let end = start;
+        while (end < chars.length && (chars[end].char === ' ' || chars[end].char === NBSP)) end += 1;
+        handle(chars.slice(start, end), start === 0 || end === chars.length);
+        start = end;
+      }
+      return chars;
+    }
+
+    // Editor -> stored: extra spaces become non-breaking. The last space of a stretch between two words
+    // stays a plain space so the line can still wrap there. A single space (or a single non-breaking
+    // space, as French uses before punctuation) is left as it is.
+    function protectChars(chars) {
+      return eachSpaceStretch(chars, (items, isEdge) => {
+        if (items.length === 1 && !isEdge) return;
+        items.forEach((item, index) => {
+          item.char = !isEdge && index === items.length - 1 ? ' ' : NBSP;
+        });
+      });
+    }
+
+    // Stored -> editor: drops whitespace that HTML doesn't show and turns protected spaces back into
+    // plain ones. A single non-breaking space between two words is kept.
+    function unprotectChars(chars) {
+      return eachSpaceStretch(collapseChars(chars), (items, isEdge) => {
+        if (items.length === 1 && !isEdge) return;
+        items.forEach((item) => {
+          item.char = ' ';
+        });
+      });
+    }
+
+    // Turns the editor's HTML into the stored form (see above), sanitized.
+    function toStoredHtml(editorHtml) {
+      const body = new DOMParser().parseFromString(sanitizeRichHtml(editorHtml), 'text/html').body;
+      // Nothing but spaces and blank lines: keep it as an empty value.
+      if (!body.textContent.trim()) {
+        return '<p></p>';
+      }
+      const { runs, trailingBreaks } = textRunsOf(body);
+      runs.forEach((run) => rewriteRun(run, protectChars));
+      trailingBreaks.forEach((br) => br.after(document.createElement('br')));
+      body.querySelectorAll('p').forEach((paragraph) => {
+        const item = paragraph.closest('li');
+        if (!paragraph.hasChildNodes() && (!item || item.textContent)) {
+          paragraph.appendChild(document.createElement('br'));
+        }
+      });
+      return body.innerHTML;
+    }
+
+    // Turns stored HTML into the form the editor loads (see above), sanitized.
+    function toEditorHtml(storedHtml) {
+      const body = new DOMParser().parseFromString(sanitizeRichHtml(storedHtml), 'text/html').body;
+      const { runs, trailingBreaks } = textRunsOf(body);
+      runs.forEach((run) => rewriteRun(run, unprotectChars));
+      trailingBreaks.forEach((br) => br.remove());
+      return body.innerHTML;
+    }
+
+    // The same two conversions for the one-line plain text fields (greeting, title, CTA...).
+    function rewritePlainText(text, mapChars) {
+      const node = document.createTextNode(String(text || ''));
+      rewriteRun([node], mapChars);
+      return node.data;
+    }
+
+    function toStoredText(editorText) {
+      return rewritePlainText(String(editorText || '').replace(/\s*\n\s*/g, ' ').trim(), protectChars);
+    }
+
+    function toEditorText(storedText) {
+      return rewritePlainText(storedText, unprotectChars);
+    }
+
+    // Pasted text from Word, Google Docs or web pages often carries stray non-breaking spaces, which show
+    // up as gaps. They become plain spaces, except next to punctuation where French needs them.
+    function cleanPastedSpaces(text) {
+      return String(text || '')
+        .replace(/&nbsp;|&#160;|&#xa0;/gi, NBSP)
+        .replace(/\u00a0/g, (match, offset, whole) => (
+          /[!?:;»%€]/.test(whole.charAt(offset + 1)) || whole.charAt(offset - 1) === '«' ? match : ' '
+        ));
+    }
+
+    // What an editor loads for a preview field, from the field's element.
+    function editorSourceFor(element) {
+      if (element.dataset.richText !== 'true') {
+        return '<p>' + esc(toEditorText(element.textContent)) + '</p>';
+      }
+      const rawContent = element.innerHTML.trim();
+      const hasBlockContent = /<(p|ul|ol|table|blockquote|h[1-6])\b/i.test(rawContent);
+      return toEditorHtml(hasBlockContent ? rawContent : '<p>' + rawContent + '</p>');
+    }
+
+    // Keyboard and paste handling shared by the inline and popup editors. One-line fields ignore Enter
+    // and paste as a single line of plain text.
+    function editorInputProps(isRich) {
+      const props = {
+        transformPastedText: cleanPastedSpaces,
+        // Text copied from this editor is already clean.
+        transformPastedHTML: (html) => (html.includes('data-pm-slice') ? html : cleanPastedSpaces(html)),
+      };
+      if (!isRich) {
+        props.handleKeyDown = (view, event) => event.key === 'Enter';
+        props.handlePaste = (view, event) => {
+          const text = event.clipboardData ? event.clipboardData.getData('text/plain') : '';
+          if (!text) {
+            return false;
+          }
+          view.dispatch(view.state.tr.insertText(cleanPastedSpaces(text).replace(/\s*[\r\n]+\s*/g, ' ')).scrollIntoView());
+          return true;
+        };
+      }
+      return props;
+    }
+
+    // Reads the value out of an editor in stored form: sanitized HTML for rich fields, one line of plain
+    // text for the others.
+    function readEditorValue(editor, isRich) {
+      return isRich
+        ? toStoredHtml(editor.getHTML())
+        : toStoredText(editor.getText({ blockSeparator: '\n' }));
     }
 
     // Writes an edited field value onto the current email (both the direct field and its entry in
@@ -4066,11 +4300,7 @@ All emails in this brief have been confirmed and pushed to the brief.
       modalTarget = element;
       modalInput = richEditorModal.querySelector('[data-modal-input]');
       const isRich = element.dataset.richText === 'true';
-      const rawContent = element.innerHTML.trim();
-      const hasBlockContent = /<(p|ul|ol|table|blockquote|h[1-6])\b/i.test(rawContent);
-      const source = isRich
-        ? (hasBlockContent ? rawContent : `<p>${rawContent || '<br>'}</p>`)
-        : `<p>${esc(element.textContent || '')}</p>`;
+      const source = editorSourceFor(element);
       const title = element.getAttribute('aria-label') || element.dataset.edit || 'Content';
       richEditorModal.querySelector('#rich-editor-modal-title').textContent = `Edit ${title}`;
       richEditorModal.querySelector('[data-modal-field-label]').textContent = `Field: ${element.dataset.edit || 'preview content'}`;
@@ -4082,8 +4312,10 @@ All emails in this brief have been confirmed and pushed to the brief.
       modalTiptapEditor = new window.TiptapRichText.Editor({
         element: modalInput,
         extensions: tiptapExtensions(),
-        content: sanitizeRichHtml(source),
+        content: source,
+        parseOptions: editorParseOptions,
         editorProps: {
+          ...editorInputProps(isRich),
           attributes: {
             role: 'textbox',
             'aria-label': title,
@@ -4111,8 +4343,7 @@ All emails in this brief have been confirmed and pushed to the brief.
       const target = modalTarget;
       const key = target.dataset.edit;
       const isRich = target.dataset.richText === 'true';
-      const sanitizedHtml = sanitizeRichHtml(modalTiptapEditor.getHTML());
-      const value = isRich ? sanitizedHtml : modalTiptapEditor.getText({ blockSeparator: '\n' }).trim();
+      const value = readEditorValue(modalTiptapEditor, isRich);
       storePreviewValue(key, value);
       closeRichEditorModal();
       render();
@@ -4426,14 +4657,6 @@ All emails in this brief have been confirmed and pushed to the brief.
       return Boolean(inlineEditor) || Boolean(richEditorModal && richEditorModal.classList.contains('show'));
     }
 
-    // Reads the edited value out of an inline editor the same way confirmRichEditorModal does:
-    // sanitized HTML for rich fields, plain text for the others.
-    function readInlineValue(editor, isRich) {
-      return isRich
-        ? sanitizeRichHtml(editor.getHTML())
-        : editor.getText({ blockSeparator: '\n' }).trim();
-    }
-
     // Builds the pencil buttons that sit in the gutter beside each editable block. They live in an
     // overlay inside the preview canvas, never inside the email.
     function renderPencils() {
@@ -4691,11 +4914,7 @@ All emails in this brief have been confirmed and pushed to the brief.
     function mountInlineEditor(element) {
       const isRich = element.dataset.richText === 'true';
       const originalHtml = element.innerHTML;
-      const rawContent = originalHtml.trim();
-      const hasBlockContent = /<(p|ul|ol|table|blockquote|h[1-6])\b/i.test(rawContent);
-      const source = isRich
-        ? (hasBlockContent ? rawContent : `<p>${rawContent || '<br>'}</p>`)
-        : `<p>${esc(element.textContent || '')}</p>`;
+      const source = editorSourceFor(element);
       const title = element.getAttribute('aria-label') || element.dataset.edit || 'Content';
       const canvas = document.querySelector('.preview-canvas');
 
@@ -4705,8 +4924,10 @@ All emails in this brief have been confirmed and pushed to the brief.
         editor = new window.TiptapRichText.Editor({
           element,
           extensions: tiptapExtensions(),
-          content: sanitizeRichHtml(source),
+          content: source,
+          parseOptions: editorParseOptions,
           editorProps: {
+            ...editorInputProps(isRich),
             attributes: {
               role: 'textbox',
               'aria-label': title,
@@ -4735,7 +4956,7 @@ All emails in this brief have been confirmed and pushed to the brief.
         isRich,
         emailId: currentId,
         originalHtml,
-        initialValue: readInlineValue(editor, isRich),
+        initialValue: readEditorValue(editor, isRich),
       };
       ensureEditorVisible(element, true);
       positionInlineBars();
@@ -4743,8 +4964,9 @@ All emails in this brief have been confirmed and pushed to the brief.
       updateInlineToolbarState();
     }
 
-    // Opens the inline editor on a preview block. Only one is open at a time (opening another
-    // cancels the first). If the inline editor can't start it falls back to the old popup editor.
+    // Opens the inline editor on a preview block. Only one is open at a time: opening another
+    // keeps the first one's text, as if Done was clicked (Cancel and Escape still discard). If the inline
+    // editor can't start it falls back to the old popup editor.
     function openInlineEditor(element) {
       if (!element) {
         return;
@@ -4756,7 +4978,15 @@ All emails in this brief have been confirmed and pushed to the brief.
       if (inlineEditor && inlineEditor.element === element) {
         return;
       }
-      closeInlineEditor({ commit: false });
+      if (closeInlineEditor({ commit: true })) {
+        // The preview is rebuilt to show the kept text, so find the clicked block again.
+        const key = element.dataset.edit;
+        render();
+        element = document.querySelector('[data-preview] [data-edit="' + key + '"]');
+        if (!element) {
+          return;
+        }
+      }
       try {
         mountInlineEditor(element);
       } catch (error) {
@@ -4779,7 +5009,7 @@ All emails in this brief have been confirmed and pushed to the brief.
 
       try {
         if (commit) {
-          const value = readInlineValue(state.editor, state.isRich);
+          const value = readEditorValue(state.editor, state.isRich);
           if (value !== state.initialValue) {
             const visibleId = currentId;
             currentId = state.emailId;

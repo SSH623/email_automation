@@ -3020,7 +3020,7 @@ All emails in this brief have been confirmed and pushed to the brief.
     loadTiptap();
 
     const app = new App(
-      { name: "Tactic Email Studio", version: "1.0.0" },
+      { name: "Tactic Email Studio", version: "3.2.0" },
       { availableDisplayModes: ["inline", "fullscreen"] },
     );
 
@@ -3088,80 +3088,60 @@ All emails in this brief have been confirmed and pushed to the brief.
       return Array.isArray(parsed) ? parsed[0] : parsed;
     }
 
-    // Handles the result of the host app's launch tool call (Tactic_Email_Studio): the launch tool
-    // never returns email content itself, only tactic identity and process_status, so the tactic_url
-    // from the launch result is always used to call Email_Brief_Schema with path "Pull" to fetch the
-    // latest saved draft. The outcome is broadcast as an 'email-content-loaded' or
-    // 'email-content-load-error' window event for the main app script to consume.
+    // Launch (Tactic_Email_Studio). The skill's payload arrives as the tool's input ({tactic_link,
+    // scope, emails[]}); the tool's result confirms the load. The app only needs the tactic link and,
+    // when the payload has them, which emails were sent: the content itself is read from
+    // Email_Repository by the main script (loadFromRepository). The outcome is broadcast as an
+    // 'email-content-loaded' or 'email-content-load-error' window event.
+    let launchInput = null;
+    let launchDispatched = false;
+
+    app.ontoolinput = (params) => {
+      const args = params && params.arguments;
+      if (args && typeof args === "object") {
+        launchInput = args;
+        console.info("[launch] tool input received", args);
+      }
+    };
+
     app.ontoolresult = async (raw) => {
       console.info("[launch] ontoolresult fired, raw:", raw);
       try {
-        const launchResult = unwrapToolResult(raw);
+        const launchResult = unwrapToolResult(raw) || {};
         console.info("[launch] unwrapped launch result:", launchResult);
 
-        if (!launchResult) {
-          console.warn("[launch] launch result was empty, aborting");
+        if (launchResult.process_status === false || launchResult.process_flag === false || String(launchResult.process_flag).toLowerCase() === "false") {
           window.dispatchEvent(new CustomEvent("email-content-load-error", {
-            detail: { message: "Unable to prepare Email Studio for this tactic." },
+            detail: { message: (typeof launchResult.msg === "string" && launchResult.msg) || "Unable to prepare Email Studio for this tactic." },
           }));
           return;
         }
 
-        if (launchResult.process_status !== true) {
-          console.warn("[launch] process_status was not true, aborting", launchResult);
+        // Tool input: email_programs[] (email program emails) and/or event_program[] (confirmation,
+        // waitlist), each item carrying its tactic link or ID and email_type. The number of filled
+        // subject lines and preheaders decides the 1/2/3 picker, and the task flags decide the
+        // template and layout; everything else works the same for every email.
+        const payload = launchInput || launchResult;
+        const emailPrograms = Array.isArray(payload.email_programs) ? payload.email_programs.filter(Boolean) : [];
+        const eventPrograms = Array.isArray(payload.event_program) ? payload.event_program.filter(Boolean) : [];
+        const items = emailPrograms.concat(eventPrograms);
+        const firstWith = (field) => (items.find((item) => item[field]) || {})[field] || "";
+        const tacticUrl = firstWith("tactic_link") || payload.tactic_link || launchResult.tactic_link || launchResult.tactic_url || "";
+        const tacticId = firstWith("tactic_id") || payload.tactic_id || "";
+        if (!tacticUrl && !tacticId) {
+          console.warn("[launch] no tactic link in the launch input or result", launchResult);
           window.dispatchEvent(new CustomEvent("email-content-load-error", {
-            detail: { message: "Unable to prepare Email Studio for this tactic." },
+            detail: { message: "No tactic was sent to Email Studio." },
           }));
           return;
         }
-
-        const tacticUrl = launchResult.tactic_url;
-        if (!tacticUrl) {
-          console.warn("[launch] tactic_url missing from launch result", launchResult);
-          window.dispatchEvent(new CustomEvent("email-content-load-error", {
-            detail: { message: "No tactic link was returned." },
-          }));
+        if (launchDispatched) {
           return;
         }
+        launchDispatched = true;
 
-        let briefResult;
-        try {
-          console.info("[launch] calling Email_Brief_Schema with path Pull, tactic_link:", tacticUrl);
-          const briefRaw = await app.callServerTool({
-            name: "Email_Brief_Schema",
-            arguments: { path: "Pull", tactic_link: tacticUrl, tactic: [{ tactic_link: tacticUrl }] },
-          });
-          console.info("[launch] Email_Brief_Schema raw response:", briefRaw);
-
-          if (briefRaw?.isError || briefRaw?.error) {
-            throw new Error("Email_Brief_Schema returned an error");
-          }
-
-          briefResult = unwrapToolResult(briefRaw);
-          console.info("[launch] Email_Brief_Schema unwrapped result:", briefResult);
-
-          if (!briefResult || briefResult.process_flag !== true) {
-            throw new Error("Email_Brief_Schema did not confirm success");
-          }
-        } catch (error) {
-          console.error("[launch] Email_Brief_Schema call threw", error);
-          window.dispatchEvent(new CustomEvent("email-content-load-error", {
-            detail: { message: "Unable to load the email brief." },
-          }));
-          return;
-        }
-
-        if (!briefResult || !Array.isArray(briefResult.emails) || !briefResult.emails.length) {
-          console.warn("[launch] brief result had no usable emails array", briefResult);
-          window.dispatchEvent(new CustomEvent("email-content-load-error", {
-            detail: { message: "No email content was returned for this tactic." },
-          }));
-          return;
-        }
-
-        console.info("[launch] dispatching email-content-loaded with", briefResult.emails.length, "emails");
         window.dispatchEvent(new CustomEvent("email-content-loaded", {
-          detail: { ...briefResult, _launchTacticUrl: tacticUrl },
+          detail: { tactic_link: tacticUrl, tactic_id: tacticId, emailPrograms, eventPrograms },
         }));
       } catch (error) {
         console.error("[launch] ontoolresult threw unexpectedly", error);
@@ -3213,6 +3193,98 @@ All emails in this brief have been confirmed and pushed to the brief.
     // Whether the email is one of the reminder emails (keyed on businessFamily).
     function isReminderEmail(email) {
       return Boolean(email) && email.businessFamily === 'reminder';
+    }
+
+    // Whether the email is audience secured or scheduled (flags from the skill's payload or the saved
+    // copy, true or "true"). Such an email keeps its current template and layout: the Template and
+    // layout options are hidden. Everything else works as usual.
+    function isLockedByTaskFlags(email) {
+      const raw = (email && email.rawEmail) || {};
+      return flagValue(raw.audience_secured) || flagValue(raw.email_scheduled);
+    }
+
+    // Whether the Template and layout options are hidden for this email: reminder-design emails, and
+    // emails that are audience secured or scheduled.
+    function isDesignLocked(email) {
+      return isReminderEmail(email) || isLockedByTaskFlags(email);
+    }
+
+    // ---- Subject line and preheader options ----
+    // Derived from the data, separately for the subject line (subject_line_1..3) and the preheader
+    // (preheader_text_1..3). The email keeps, per field, the non-empty options in order
+    // (`subjectOptions` / `preheaderOptions`), the active option's 1-based index (`subjectIndex` /
+    // `preheaderIndex`) and the active text (`subject` / `preheader`).
+    //   0 options: one empty input, index 1.   1 option: one input, no buttons.
+    //   2 or 3 options: the input plus one button per option; the saved index starts active (1 when
+    //   it is missing or out of range).
+    // Typing changes the active option only; switching buttons never overwrites another option.
+    // Any old flag for this in a payload is ignored: only the data counts.
+    const CHOICE_SLOTS = {
+      subject: { options: ['subject_line_1', 'subject_line_2', 'subject_line_3'], selected: 'selected_subject_line', index: 'selected_subject_line_index' },
+      preheader: { options: ['preheader_text_1', 'preheader_text_2', 'preheader_text_3'], selected: 'selected_preheader_text', index: 'selected_preheader_text_index' },
+    };
+
+    // { options, index, text } for one field of a row (payload, saved row or repository row).
+    function choiceFromRow(row, field) {
+      const slots = CHOICE_SLOTS[field];
+      const source = row || {};
+      const options = slots.options
+        .map((key) => (source[key] === undefined || source[key] === null ? '' : String(source[key])))
+        .filter((value) => value.trim() !== '');
+      // Older rows call the preheader index selected_preheader_index.
+      const rawIndex = source[slots.index] !== undefined ? source[slots.index] : (field === 'preheader' ? source.selected_preheader_index : undefined);
+      const parsed = Number(rawIndex);
+      const index = Number.isInteger(parsed) && parsed >= 1 && parsed <= options.length ? parsed : 1;
+      return { options, index, text: options[index - 1] || '' };
+    }
+
+    // Puts one field's options, index and text on the email.
+    function applyChoice(email, field, choice) {
+      email[field + 'Options'] = choice.options.slice();
+      email[field + 'Index'] = choice.index;
+      email[field] = choice.text;
+    }
+
+    // Typing (or an AI rewrite): the new text replaces the active option only. With no options yet
+    // it becomes option 1.
+    function setActiveChoiceText(email, field, text) {
+      const options = (email[field + 'Options'] || []).slice();
+      const index = email[field + 'Index'] >= 1 ? email[field + 'Index'] : 1;
+      if (!options.length) {
+        options.push(text);
+      } else {
+        options[Math.min(index, options.length) - 1] = text;
+      }
+      applyChoice(email, field, { options, index: Math.min(index, options.length), text });
+    }
+
+    // A button: makes that option active; no option text changes.
+    function selectChoice(email, field, index) {
+      const options = email[field + 'Options'] || [];
+      if (index < 1 || index > options.length) return;
+      applyChoice(email, field, { options, index, text: options[index - 1] });
+    }
+
+    // The fields sent on save, push and release for one field: every non-empty option in _1.._3,
+    // the active text and its index (as a string). One option is saved in _1 with index 1.
+    function choiceForSave(email, field) {
+      const slots = CHOICE_SLOTS[field];
+      const options = email[field + 'Options'] || [];
+      const activeIndex = email[field + 'Index'] >= 1 ? email[field + 'Index'] : 1;
+      const kept = [];
+      let index = 1;
+      options.forEach((value, position) => {
+        if (String(value || '').trim() === '') return;
+        kept.push(value);
+        if (position + 1 === activeIndex) index = kept.length;
+      });
+      const out = {};
+      slots.options.forEach((key, position) => {
+        out[key] = kept[position] || '';
+      });
+      out[slots.selected] = kept[index - 1] || '';
+      out[slots.index] = String(index);
+      return out;
     }
 
     // Forces a reminder email's template and layout to the locked values; no-op for other emails.
@@ -3467,28 +3539,12 @@ All emails in this brief have been confirmed and pushed to the brief.
         template: raw.template || defaultTemplateFor(family.renderFamily),
         layout: matchedLayout ? matchedLayout.id : 'gray-card',
 
-        subject: raw.subject_line_1 || '',
-        subjectSourceOptions: [
-          raw.subject_line_1,
-          raw.subject_line_2,
-          raw.subject_line_3,
-        ].filter(Boolean),
-        subjectOptions: [
-          raw.subject_line_1,
-          raw.subject_line_2,
-          raw.subject_line_3,
-        ].filter(Boolean),
-        preheader: raw.preheader_text_1 || '',
-        preheaderSourceOptions: [
-          raw.preheader_text_1,
-          raw.preheader_text_2,
-          raw.preheader_text_3,
-        ].filter(Boolean),
-        preheaderOptions: [
-          raw.preheader_text_1,
-          raw.preheader_text_2,
-          raw.preheader_text_3,
-        ].filter(Boolean),
+        subject: '',
+        subjectOptions: [],
+        subjectIndex: 1,
+        preheader: '',
+        preheaderOptions: [],
+        preheaderIndex: 1,
 
         replyTo: raw.reply_to_email_address,
         fromName: raw.from_name,
@@ -3543,6 +3599,8 @@ All emails in this brief have been confirmed and pushed to the brief.
       };
 
       enforceReminderDesign(email);
+      applyChoice(email, 'subject', choiceFromRow(raw, 'subject'));
+      applyChoice(email, 'preheader', choiceFromRow(raw, 'preheader'));
       return email;
     }
 
@@ -4533,9 +4591,10 @@ All emails in this brief have been confirmed and pushed to the brief.
     function renderTemplates() {
       const email = current();
       const tabs = document.querySelector('[data-template-tabs]');
-      tabs.closest('.template-section').hidden = isReminderEmail(email);
-      // Reminder emails have a locked design, so the whole "Template and layout" box is hidden.
-      document.querySelector('.design-section').hidden = isReminderEmail(email);
+      tabs.closest('.template-section').hidden = isDesignLocked(email);
+      // Reminder emails, and audience-secured or scheduled emails, keep their design, so the whole
+      // "Template and layout" box is hidden.
+      document.querySelector('.design-section').hidden = isDesignLocked(email);
 
       const templatesForEmail = templates[email.renderFamily || email.stage] || [];
       tabs.innerHTML = templatesForEmail.map((template) => '<button type="button" class="template-tab" role="tab" aria-selected="' + (email.template === template ? 'true' : 'false') + '" data-template="' + esc(template) + '">' + esc(template) + '</button>').join('');
@@ -4554,7 +4613,7 @@ All emails in this brief have been confirmed and pushed to the brief.
     function renderLayouts() {
       const email = current();
       const container = document.querySelector('[data-layout-buttons]');
-      container.closest('.layout-section').hidden = isReminderEmail(email);
+      container.closest('.layout-section').hidden = isDesignLocked(email);
 
       container.innerHTML = layouts.map((layout) => '<button type="button" class="layout-button" aria-pressed="' + (email.layout === layout.id ? 'true' : 'false') + '" data-layout="' + layout.id + '">' + layout.name + '</button>').join('');
 
@@ -4577,38 +4636,30 @@ All emails in this brief have been confirmed and pushed to the brief.
         const options = current()[field + 'Options'] || [];
         const label = field === 'subject' ? 'Subject line' : 'Preheader';
         const value = current()[field] || '';
-        const matchedIndex = options.indexOf(value);
-        const isCustomSelected = value !== '' && matchedIndex === -1;
+        const matchedIndex = (current()[field + 'Index'] || 1) - 1;
+        const isCustomSelected = false;
 
-        const numbersMarkup = options.length
-          ? '<div class="choice-footer"><span class="choice-suggest">Suggestions</span><div class="choice-numbers" role="group" aria-label="' + label + ' options">' + options.map((option, index) => '<button type="button" class="choice-number" aria-pressed="' + (index === matchedIndex ? 'true' : 'false') + '" data-animate="' + (choiceAnimationField === field && index === matchedIndex ? 'true' : 'false') + '" data-choice-field="' + field + '" data-choice-value="' + esc(option) + '" aria-label="' + label + ' option ' + (index + 1) + '">' + (index === matchedIndex ? '✓' : (index + 1)) + '</button>').join('') + '</div></div>'
+        // Buttons only with two or three options; one or none shows the plain input.
+        const numbersMarkup = options.length > 1
+          ? '<div class="choice-footer"><span class="choice-suggest">Suggestions</span><div class="choice-numbers" role="group" aria-label="' + label + ' options">' + options.map((option, index) => '<button type="button" class="choice-number" aria-pressed="' + (index === matchedIndex ? 'true' : 'false') + '" data-animate="' + (choiceAnimationField === field && index === matchedIndex ? 'true' : 'false') + '" data-choice-field="' + field + '" data-choice-index="' + (index + 1) + '" aria-label="' + label + ' option ' + (index + 1) + '">' + (index === matchedIndex ? '✓' : (index + 1)) + '</button>').join('') + '</div></div>'
           : '';
 
         group.innerHTML = '<div class="choice-editor"><div class="choice-input-wrap"><input type="text" class="choice-input" value="' + esc(value) + '" data-choice-input="' + field + '" aria-label="' + label + '"><span class="choice-input-check' + (isCustomSelected ? ' show' : '') + '" data-choice-input-check aria-hidden="true" title="Edited text is the selected ' + label.toLowerCase() + '">✓</span><span class="choice-count' + (value.length > 50 ? ' over' : '') + '" data-choice-count="' + field + '" aria-hidden="true">' + value.length + '/50</span><button type="button" class="ai-button" data-enhance-field="' + field + '" title="Enhance with AI" aria-label="Enhance ' + label.toLowerCase() + ' with AI">✦</button></div>' + numbersMarkup + '</div>';
 
         const input = group.querySelector('[data-choice-input]');
         input.addEventListener('input', () => {
-          current()[field] = input.value;
+          // The typed text replaces the active option only; the active button stays active.
+          setActiveChoiceText(current(), field, input.value);
           markDirty();
           const count = group.querySelector('[data-choice-count]');
           count.textContent = input.value.length + '/50';
           count.classList.toggle('over', input.value.length > 50);
-
-          const liveMatchedIndex = options.indexOf(input.value);
-          group.querySelectorAll('[data-choice-field]').forEach((button, index) => {
-            const isSelected = index === liveMatchedIndex;
-            button.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
-            button.textContent = isSelected ? '✓' : String(index + 1);
-          });
-
-          const checkIcon = group.querySelector('[data-choice-input-check]');
-          checkIcon.classList.toggle('show', input.value !== '' && liveMatchedIndex === -1);
         });
 
         group.querySelectorAll('[data-choice-field]').forEach((button) => {
           button.addEventListener('click', () => {
             choiceAnimationField = button.dataset.choiceField;
-            current()[button.dataset.choiceField] = button.dataset.choiceValue;
+            selectChoice(current(), button.dataset.choiceField, Number(button.dataset.choiceIndex));
             markDirty();
             render();
             choiceAnimationField = null;
@@ -4669,7 +4720,7 @@ All emails in this brief have been confirmed and pushed to the brief.
         return;
       }
 
-      email[field] = enhancedText;
+      setActiveChoiceText(email, field, enhancedText);
       if (email.id === currentId) {
         markDirty();
         noteProgress('settings');
@@ -6094,7 +6145,7 @@ All emails in this brief have been confirmed and pushed to the brief.
       if (!progress.settings) {
         return { section: 'settings', text: 'Update your email settings', tone: 'next' };
       }
-      if (!progress.design && !isReminderEmail(email)) {
+      if (!progress.design && !isDesignLocked(email)) {
         return { section: 'design', text: 'Select your template and layout', tone: 'next' };
       }
       if (blankEventFields(email).length) {
@@ -6767,15 +6818,6 @@ All emails in this brief have been confirmed and pushed to the brief.
       });
     }
 
-    // Returns the 1-based position of `selected` within `originalOptions` (for the selected_subject/
-    // preheader_index fields sent back to the server), or 0 if it doesn't match any original option
-    // (i.e. the user typed a custom value). Returned as a string since the MCP tool schema requires
-    // these fields to be strings, not numbers.
-    function selectedOptionIndex(selected, originalOptions = []) {
-      const index = originalOptions.indexOf(selected);
-      return String(index === -1 ? 0 : index + 1);
-    }
-
     // ---- Email_Release: push to brief, build, approve/activate ----
     // Every call sends process_name plus email_programs[] (one item, the current email) or, for
     // confirmation and waitlist, event_program[]. Which process runs depends on the step and the
@@ -7012,168 +7054,10 @@ All emails in this brief have been confirmed and pushed to the brief.
       return Array.isArray(parsed) ? parsed[0] : parsed;
     }
 
-    // Builds one entry of the `emails` array for an Email_Brief_Schema call: every editable field of
-    // the email plus which subject/preheader option is currently selected, tagged with the given
-    // lifecycle `state` (draft/briefed/build).
-    function buildEmailBriefFields(email, state) {
-      const selectedLayout = layouts.find((item) => item.id === email.layout);
-
-      return {
-        sequence: email.sequence,
-        email_name: email.title || '',
-        email_type: email.emailType || '',
-        email_label: email.emailLabel || '',
-        due_date: email.sendDate || '',
-        state,
-
-        tactic_name: tacticTitle || '',
-        tactic_link: tacticLink,
-
-        task_id: email.taskId || '',
-        task_link: email.taskLink || '',
-        task_name: email.taskName || '',
-
-        subject_line_1: email.subjectSourceOptions[0] || '',
-        subject_line_2: email.subjectSourceOptions[1] || '',
-        subject_line_3: email.subjectSourceOptions[2] || '',
-        selected_subject_line_index: selectedOptionIndex(email.subject, email.subjectSourceOptions),
-        selected_subject_line: email.subject || '',
-
-        preheader_text_1: email.preheaderSourceOptions[0] || '',
-        preheader_text_2: email.preheaderSourceOptions[1] || '',
-        preheader_text_3: email.preheaderSourceOptions[2] || '',
-        selected_preheader_index: selectedOptionIndex(email.preheader, email.preheaderSourceOptions),
-        selected_preheader_line: email.preheader || '',
-
-        from_name: email.fromName || '',
-        reply_to_email_address: email.replyTo || '',
-
-        body_para_1: normalizeBodyFragment(email.bodyPara1),
-        body_para_2: normalizeBodyFragment(email.bodyPara2),
-        body_para_3: normalizeBodyFragment(email.bodyPara3),
-
-        cta_text: email.cta || '',
-        cta_url: ctaUrlForSend(email),
-        eyebrow: email.eyebrow || '',
-        event_title: email.eventTitle || '',
-        event_datetime: email.eventDatetime || '',
-
-        utm_source: email.utmSource || '',
-        utm_medium: email.utmMedium || '',
-        utm_campaign: email.utmCampaign || '',
-        utm_content: email.utmContent || '',
-
-        template: email.template || '',
-        layout: selectedLayout ? selectedLayout.name : (email.layout || ''),
-        banner_image: email.bannerImage || '',
-        source_banner_url: email.sourceBannerUrl || '',
-        recipient_greeting: email.salutation || '',
-      };
-    }
-
-    // Builds the full request body for an Email_Brief_Schema "Save" call: tactic identity (sent both
-    // top-level and nested, which the tool treats as equivalent) plus the single email being saved,
-    // deep-cloned via JSON round-trip so the caller gets a plain, detached object.
-    function buildSaveRequest(email, state) {
-      return JSON.parse(JSON.stringify({
-        path: 'Save',
-        tactic_link: tacticLink,
-        brief_document_id: briefDocumentId,
-        tactic: [{
-          tactic_title: tacticTitle || '',
-          tactic_link: tacticLink,
-          marketo_program_id: marketoProgramId,
-          task_author: taskAuthor || '',
-        }],
-        emails: [buildEmailBriefFields(email, state)],
-      }));
-    }
-
-    // Unwraps the raw response from an Email_Brief_Schema "Save" call into a plain result object
-    // (handling structuredContent, a JSON string in content, a `.result` envelope, and array wrapping).
-    function parseSaveResponse(raw) {
-      let parsed = raw?.structuredContent;
-
-      if (!parsed) {
-        const text = raw?.content?.find(
-          (item) => typeof item?.text === 'string'
-        )?.text;
-
-        if (text) {
-          try {
-            parsed = JSON.parse(text);
-          } catch {
-            parsed = raw;
-          }
-        }
-      }
-
-      if (parsed == null) {
-        parsed = raw;
-      }
-
-      if (parsed?.result !== undefined) {
-        parsed = parsed.result;
-      }
-
-      return Array.isArray(parsed) ? parsed[0] : parsed;
-    }
-
-    // Unwraps the raw response from an Email_Brief_Schema "Pull" call into a plain result object
-    // (handling structuredContent, a JSON string in content, a `.result` envelope, and array wrapping).
-    function parseFindStateResponse(raw) {
-      let parsed = raw?.structuredContent;
-
-      if (!parsed) {
-        const text = raw?.content?.find(
-          (item) => typeof item?.text === 'string'
-        )?.text;
-
-        if (text) {
-          try {
-            parsed = JSON.parse(text);
-          } catch {
-            parsed = raw;
-          }
-        }
-      }
-
-      if (parsed == null) {
-        parsed = raw;
-      }
-
-      if (parsed?.result !== undefined) {
-        parsed = parsed.result;
-      }
-
-      return Array.isArray(parsed) ? parsed[0] : parsed;
-    }
-
-    // Resolves which of several subject/preheader options was previously selected, from a saved
-    // state record: prefers the saved 1-based index, falls back to matching the saved line's trimmed
-    // text against the options, falls back to using the saved line verbatim, and finally to `fallback`.
-    function resolveSelectedChoice(options, selectedIndex, selectedLine, fallback) {
-      const index = Number(selectedIndex);
-      if (Number.isInteger(index) && index >= 1 && index <= options.length) {
-        return options[index - 1];
-      }
-      if (selectedLine) {
-        const trimmedMatch = options.find((option) => option.trim() === String(selectedLine).trim());
-        if (trimmedMatch) {
-          return trimmedMatch;
-        }
-        return selectedLine;
-      }
-      return fallback;
-    }
-
-    // Overwrites an in-memory email object's fields with a previously saved state record (as returned
-    // by Email_Brief_Schema's "Pull" path or picked from savedVariants), rebuilds its tokens map, derives
-    // confirmed/built/dirty/saveStatus from the saved `state` string, and snapshots the result as
-    // lastSavedSnapshot so future dirty-checking has a baseline.
+    // Overwrites an in-memory email object's fields with a saved version (from Email_Repository, or
+    // picked from savedVariants), rebuilds its tokens map, derives confirmed/built/dirty/saveStatus
+    // from the saved stage, and keeps the saved row as lastSavedSnapshot.
     function hydrateEmailFromSavedState(email, data) {
-      const subjectOptions = [data.subject_line_1, data.subject_line_2, data.subject_line_3].filter(Boolean);
-      const preheaderOptions = [data.preheader_text_1, data.preheader_text_2, data.preheader_text_3].filter(Boolean);
       const matchedLayout = layouts.find((item) => item.name === data.layout || item.id === data.layout);
 
       email.title = data.email_name || email.title;
@@ -7181,37 +7065,26 @@ All emails in this brief have been confirmed and pushed to the brief.
       email.emailLabel = data.email_label || email.emailLabel;
       email.sendDate = data.due_date || email.sendDate;
 
-      if (subjectOptions.length) {
-        email.subjectSourceOptions = subjectOptions;
-        email.subjectOptions = subjectOptions;
-      }
-      email.subject = resolveSelectedChoice(
-        email.subjectOptions,
-        data.selected_subject_line_index,
-        data.selected_subject_line,
-        email.subject
-      );
-
-      if (preheaderOptions.length) {
-        email.preheaderSourceOptions = preheaderOptions;
-        email.preheaderOptions = preheaderOptions;
-      }
-      email.preheader = resolveSelectedChoice(
-        email.preheaderOptions,
-        data.selected_preheader_index,
-        data.selected_preheader_line,
-        email.preheader
-      );
+      // Subject line and preheader come from the saved options and index (see choiceFromRow).
+      const savedSubject = choiceFromRow(data, 'subject');
+      if (savedSubject.options.length) applyChoice(email, 'subject', savedSubject);
+      const savedPreheader = choiceFromRow(data, 'preheader');
+      if (savedPreheader.options.length) applyChoice(email, 'preheader', savedPreheader);
 
       email.fromName = data.from_name || email.fromName;
       email.replyTo = data.reply_to_email_address || email.replyTo;
 
-      email.bodyPara1 = normalizeBodyFragment(data.body_para_1 || '');
+      // Email_Repository has no greeting field: the greeting is saved as the first paragraph of
+      // body_para_1, so split it off again (older data sent recipient_greeting separately).
+      const greeting = data.recipient_greeting !== undefined && data.recipient_greeting !== null && data.recipient_greeting !== ''
+        ? { salutation: data.recipient_greeting, bodyHtml: data.body_para_1 || '' }
+        : splitGreeting(data.body_para_1 || '');
+      email.bodyPara1 = normalizeBodyFragment(greeting.bodyHtml);
       email.bodyPara2 = normalizeBodyFragment(data.body_para_2 || '');
       email.bodyPara3 = normalizeBodyFragment(data.body_para_3 || '');
 
       email.eyebrow = data.eyebrow || email.eyebrow;
-      email.salutation = data.recipient_greeting || email.salutation;
+      email.salutation = greeting.salutation || email.salutation;
       email.cta = data.cta_text || email.cta;
       email.ctaUrl = data.cta_url || email.ctaUrl;
       email.eventTitle = data.event_title || email.eventTitle;
@@ -7257,7 +7130,7 @@ All emails in this brief have been confirmed and pushed to the brief.
       email.dirty = false;
       email.saveStatus = (normalizedState === 'draft' || normalizedState === 'briefed' || normalizedState === 'build' || normalizedState === 'approved') ? 'saved' : 'idle';
       email.saveError = '';
-      email.lastSavedSnapshot = buildSaveRequest(email, savedStage || 'draft');
+      email.lastSavedSnapshot = data;
     }
 
     // Validates that a pasted URL looks like a Google Drive/Docs image link (https, drive.google.com or
@@ -7612,19 +7485,11 @@ All emails in this brief have been confirmed and pushed to the brief.
         from_name: email.fromName || '',
         reply_to_email_address: email.replyTo || '',
 
-        subject_line: email.subject || '',
-        subject_line_1: email.subjectSourceOptions[0] || '',
-        subject_line_2: email.subjectSourceOptions[1] || '',
-        subject_line_3: email.subjectSourceOptions[2] || '',
-        selected_subject_line: email.subject || '',
-        selected_subject_line_index: selectedOptionIndex(email.subject, email.subjectSourceOptions),
+        subject_line: choiceForSave(email, 'subject').selected_subject_line,
+        ...choiceForSave(email, 'subject'),
 
-        preheader_text: email.preheader || '',
-        preheader_text_1: email.preheaderSourceOptions[0] || '',
-        preheader_text_2: email.preheaderSourceOptions[1] || '',
-        preheader_text_3: email.preheaderSourceOptions[2] || '',
-        selected_preheader_text: email.preheader || '',
-        selected_preheader_text_index: selectedOptionIndex(email.preheader, email.preheaderSourceOptions),
+        preheader_text: choiceForSave(email, 'preheader').selected_preheader_text,
+        ...choiceForSave(email, 'preheader'),
 
         eyebrow: email.eyebrow || '',
         event_name: email.eventTitle || '',
@@ -8222,7 +8087,7 @@ All emails in this brief have been confirmed and pushed to the brief.
     // the current email, carrying the
     // chosen schedule (a fixed hour/minute/time zone, or a flag that recipients should each get it in
     // their own local time — the due date itself is unchanged, only the time-of-day/zone is new here).
-    // On success, records the email's state as "approved" via Email_Brief_Schema and locks it from
+    // On success, records the email's stage as "approved" via Email_Repository and locks it from
     // further editing.
     // Information-only notice after a successful approval of a pre-event / post-event email: the asset
     // is built, but the requester still has to fill the audience in the brief and approve it in the tactic.
@@ -8413,68 +8278,236 @@ All emails in this brief have been confirmed and pushed to the brief.
       return byEmail;
     }
 
-    // Collects tactic identity (link, title, author, marketo program) and the full list of tactic
-    // tasks out of a set of raw rows. Just like each email comes back as its own Mongo document
-    // ({ emails: [email] }), each tactic task comes back as its own document too
-    // ({ tactic: [{ ...tacticIdentity, tactic_tasks: [oneTask] }] }), repeating the same tactic
-    // identity fields. So every row's `tactic` array is scanned, tactic identity is taken from
-    // whichever entry has it first, and every entry's tactic_tasks are merged together (de-duplicated
-    // by task_id) to recover the full task list.
-    function collectTacticInfo(rows) {
-      const tacticEntries = (rows || []).flatMap((row) =>
-        Array.isArray(row?.tactic) ? row.tactic : []
-      );
-      const tasksById = new Map();
-      tacticEntries.forEach((entry) => {
-        (Array.isArray(entry?.tactic_tasks) ? entry.tactic_tasks : []).forEach((task) => {
-          if (task && task.task_id) {
-            tasksById.set(task.task_id, task);
-          }
-        });
-      });
-      const firstEntry = tacticEntries.find(Boolean) || {};
+    // ---- Loading from Email_Repository ----
+    // read_email_program (tactic_id) returns every saved email program document for the tactic, old
+    // and new, plus email_brief_schema (tactic_details, brief_tabs, task_list). read_event_email
+    // (tactic_id, event_program: [{email_type}]) returns the saved confirmation or waitlist email.
+    // Rows are turned into the app's row shape, grouped per email (emailKey) and the newest version
+    // of each is loaded.
 
+    // The emails sent by the skill in this load (Tactic_Email_Studio input). When present, only these
+    // emails are shown; otherwise every saved email program is.
+    let payloadEmails = [];
+
+    async function readRepository(args) {
+      const result = await window.tacticEmailStudioApp.callServerTool({
+        name: EMAIL_REPOSITORY_TOOL,
+        arguments: { tactic_id: tacticIdFromLink(tacticLink), ...args },
+      });
+      return { result, response: parseUtilitiesResponse(result) || {} };
+    }
+
+    // An email_programs document in the row shape the editor reads.
+    function programRowToAppRow(row) {
+      const pick = (...values) => values.find((value) => value !== undefined && value !== null);
       return {
-        tacticLink: firstEntry.tactic_link || '',
-        tacticTasks: Array.from(tasksById.values()),
-        tacticTitle: firstEntry.tactic_title || '',
-        taskAuthor: firstEntry.task_author || '',
-        marketoProgramId: firstEntry.marketo_program_id || '',
+        ...row,
+        due_date: pick(row.email_launch_date, row.due_date),
+        banner_image: pick(row.banner_image_url, row.banner_image),
+        event_title: pick(row.event_name, row.event_title),
+        selected_preheader_index: pick(row.selected_preheader_text_index, row.selected_preheader_index),
+        selected_preheader_line: pick(row.selected_preheader_text, row.selected_preheader_line),
       };
     }
 
-    // Updates the module-level tacticLink/tacticTasks/tacticTitle/taskAuthor from a server response
-    // that may carry them directly (tactic_link) or nested inside the `tactic` array of the top-level
-    // response and/or of each per-email row (see collectTacticInfo).
-    function applyMetadataFromResponse(response) {
-      if (!response) {
+    // A saved event email (CA_* confirmation, CW_* waitlist) in the row shape the editor reads. The
+    // skill's payload email for it, when there is one, gives the sequence, label, sender and date.
+    function eventRowToAppRow(row, emailType, payloadEmail) {
+      const prefix = emailType === 'waitlist' ? 'CW_' : 'CA_';
+      const field = (name) => {
+        const value = row[prefix + name] !== undefined ? row[prefix + name] : row[prefix.toLowerCase() + name];
+        return value === undefined || value === null ? '' : value;
+      };
+      const label = emailType === 'waitlist' ? 'Waitlist' : 'Confirmation';
+      const source = payloadEmail || {};
+      return {
+        email_type: emailType,
+        sequence: source.sequence !== undefined ? source.sequence : 1,
+        email_name: source.email_name || label,
+        email_label: source.email_label || label,
+        due_date: source.email_launch_date || minimumSendDate(0),
+        from_name: source.from_name || 'MongoDB',
+        reply_to_email_address: source.reply_to_email_address || '',
+        subject_line_1: field('subject_line'),
+        preheader_text_1: field('preheader_text'),
+        body_para_1: field('body_para_1'),
+        body_para_2: field('body_para_2'),
+        body_para_3: field('body_para_3'),
+        email_program_id: row.event_program_id || '',
+        stage: row.stage,
+        draft_datetime: row.draft_datetime,
+      };
+    }
+
+    // Tactic identity, brief and Marketo program from email_brief_schema[0].tactic_details[0].
+    function applyRepositoryMetadata(response) {
+      const schema = Array.isArray(response.email_brief_schema) ? response.email_brief_schema[0] : response.email_brief_schema;
+      const details = schema && Array.isArray(schema.tactic_details) ? schema.tactic_details[0] : null;
+      if (schema && Array.isArray(schema.task_list)) {
+        tacticTasks = schema.task_list.flatMap((group) => (Array.isArray(group && group.email_tasks) ? group.email_tasks : []));
+      }
+      if (!details) {
         return;
       }
-      if (response.tactic_link) {
-        tacticLink = response.tactic_link;
-      }
-
-      const rawRows = Array.isArray(response.emails) ? response.emails : [];
-      const tacticInfo = collectTacticInfo([{ tactic: response.tactic }, ...rawRows]);
-
-      if (tacticInfo.tacticLink) {
-        tacticLink = tacticInfo.tacticLink;
-      }
-      if (tacticInfo.tacticTasks.length) {
-        tacticTasks = tacticInfo.tacticTasks;
-      }
-      if (tacticInfo.tacticTitle) {
-        tacticTitle = tacticInfo.tacticTitle;
-      }
-      if (tacticInfo.taskAuthor) {
-        taskAuthor = tacticInfo.taskAuthor;
+      if (details.tactic_link) tacticLink = details.tactic_link;
+      if (details.tactic_title) tacticTitle = details.tactic_title;
+      if (details.tactic_author) taskAuthor = details.tactic_author;
+      if (details.event_program_id) marketoProgramId = String(details.event_program_id);
+      const briefId = details.brief_id || details.brief_link || '';
+      if (briefId && briefId !== briefDocumentId) {
+        briefDocumentId = briefId;
+        emailBriefTabs = null;
+        loadBriefTabs().catch((error) => console.error('Could not read the brief tabs', error));
       }
     }
 
-    // Handles clicking "Get saved changes": calls Email_Brief_Schema with path "Pull" to fetch any
-    // previously saved drafts for this tactic, stores each email's saved variants (sorted latest-
-    // first), hydrates each email from its most recent saved variant, runs task auto-assignment for
-    // anything still unassigned, re-renders, and reports how many emails were updated.
+    // Reads the tactic's saved emails. Returns every row (all versions) in the app's row shape.
+    // Event emails are read only when this load includes them. Throws only when nothing could be
+    // read and there is no payload to fall back on.
+    async function readSavedRows() {
+      const wantedEvents = EVENT_EMAIL_TYPES.filter((type) =>
+        payloadEmails.some((item) => canonicalEmailType(item && item.email_type) === type)
+        || emails.some((email) => isEventEmail(email) && canonicalEmailType(email.emailType) === type));
+      const loadsPrograms = !payloadEmails.length || payloadEmails.some((item) => !isEventEmail({ emailType: item && item.email_type }));
+
+      const rows = [];
+      const failures = [];
+
+      if (loadsPrograms) {
+        try {
+          const { result, response } = await readRepository({ process_name: 'read_email_program' });
+          if (result?.isError || result?.error || !utilitySucceeded(response)) {
+            throw new Error(response.msg || 'Could not read the saved emails.');
+          }
+          applyRepositoryMetadata(response);
+          (Array.isArray(response.email_programs) ? response.email_programs : [])
+            .filter((row) => row && typeof row === 'object' && row.email_type)
+            .forEach((row) => rows.push(programRowToAppRow(row)));
+        } catch (error) {
+          console.error('[load] read_email_program failed', error);
+          failures.push(error.message);
+        }
+      }
+
+      await Promise.all(wantedEvents.map(async (emailType) => {
+        try {
+          const { result, response } = await readRepository({
+            process_name: 'read_event_email',
+            event_program: [{ email_type: emailType }],
+          });
+          const notFound = !utilitySucceeded(response) && /not found/i.test(String(response.msg || ''));
+          if (notFound) return;
+          if (result?.isError || result?.error || !utilitySucceeded(response)) {
+            throw new Error(response.msg || 'Could not read the saved ' + emailType + ' email.');
+          }
+          applyRepositoryMetadata(response);
+          const payloadEmail = payloadEmails.find((item) => canonicalEmailType(item && item.email_type) === emailType);
+          const saved = (Array.isArray(response.event_program) ? response.event_program : [])
+            .filter((row) => row && typeof row === 'object' && Object.keys(row).some((key) => /^c[aw]_/i.test(key) && row[key]));
+          saved.forEach((row) => rows.push(eventRowToAppRow(row, emailType, payloadEmail)));
+          // Saves of this event email carry its event details forward without reading again.
+          const newest = saved.slice().sort((a, b) => String(b.draft_datetime || '').localeCompare(String(a.draft_datetime || '')))[0];
+          if (newest) {
+            eventEmailBaseline[emailType] = { latest: newest, tactic: {} };
+          }
+        } catch (error) {
+          console.error('[load] read_event_email failed for', emailType, error);
+          failures.push(error.message);
+        }
+      }));
+
+      // With the skill's payload the emails can still be shown from it; without one, nothing to show.
+      if (!rows.length && failures.length && !payloadEmails.length) {
+        throw new Error(failures[0]);
+      }
+      return rows;
+    }
+
+    // Which saved version to load from a group (newest first). An audience-secured or scheduled email
+    // can only be in that state after it was approved, so it loads its newest approved version; any
+    // other email loads its newest version. `flags` holds audience_secured / email_scheduled (from the
+    // payload, the open email, or the saved row itself).
+    function versionToLoad(group, flags) {
+      if (!group || !group.length) return null;
+      const source = flags || group[0];
+      const locked = flagValue(source.audience_secured) || flagValue(source.email_scheduled);
+      if (locked) {
+        const approved = group.find((row) => String(row.stage || row.state || '').toLowerCase() === 'approved');
+        if (approved) return approved;
+      }
+      return group[0];
+    }
+
+    // The emails sent in this load, in the app's row shape: email_programs items as they are, and
+    // event_program items (CA_* / CW_* content) turned into a confirmation or waitlist row (one
+    // subject line and one preheader, in _1).
+    function payloadEmailsFrom(emailPrograms, eventPrograms) {
+      const programs = (Array.isArray(emailPrograms) ? emailPrograms : [])
+        .filter((item) => item && item.email_type);
+      const events = (Array.isArray(eventPrograms) ? eventPrograms : [])
+        .filter((item) => item && item.email_type)
+        .map((item) => {
+          const emailType = canonicalEmailType(item.email_type);
+          return {
+            ...eventRowToAppRow(item, emailType, item),
+          };
+        });
+      return programs.concat(events);
+    }
+
+    // The task's lock flags and schedule from email_brief_schema.task_list (read with the repository),
+    // matched by task_id. These are the fresh task data and win over the saved copy.
+    const TASK_FIELDS = ['email_scheduled', 'audience_secured', 'schedule_time', 'schedule_time_zone', 'is_recipient_time_zone', 'email_launch_date'];
+    function taskDataFor(row) {
+      const taskId = String((row && row.task_id) || '').trim();
+      const task = taskId ? tacticTasks.find((item) => item && String(item.task_id || '').trim() === taskId) : null;
+      const data = {};
+      if (task) {
+        TASK_FIELDS.forEach((field) => {
+          if (task[field] !== undefined && task[field] !== null && task[field] !== '') data[field] = task[field];
+        });
+      }
+      return data;
+    }
+
+    // The rows to show: the saved version of each email to load (versionToLoad), limited to the
+    // payload's emails when the skill sent them (a payload email with nothing saved yet is shown from
+    // the payload itself). The payload's task, then the task's flags and
+    // schedule, are laid over the saved content.
+    function rowsToShow(savedRows) {
+      const variantsByEmail = groupVariantsByEmail(savedRows);
+      const withTaskData = (row, item) => {
+        const fresh = {};
+        ['task_id', 'task_name', 'email_program_id', 'email_launch_date',
+          'email_scheduled', 'audience_secured', 'schedule_time', 'schedule_time_zone', 'is_recipient_time_zone'].forEach((field) => {
+          if (item && item[field] !== undefined && item[field] !== null && item[field] !== '') fresh[field] = item[field];
+        });
+        Object.assign(fresh, taskDataFor({ task_id: fresh.task_id || row.task_id }));
+        if (fresh.email_launch_date) fresh.due_date = fresh.email_launch_date;
+        return { ...row, ...fresh };
+      };
+
+      if (!payloadEmails.length) {
+        const rows = Array.from(variantsByEmail.values()).map((group) => {
+          const flags = { ...group[0], ...taskDataFor(group[0]) };
+          return withTaskData(versionToLoad(group, flags), null);
+        });
+        return { variantsByEmail, rows };
+      }
+
+      const rows = payloadEmails.map((item) => {
+        const saved = variantsByEmail.get(emailKey(item));
+        if (!saved || !saved[0]) {
+          return withTaskData(programRowToAppRow(item), item);
+        }
+        const flags = { ...saved[0], ...item, ...taskDataFor({ task_id: item.task_id || saved[0].task_id }) };
+        return withTaskData(versionToLoad(saved, flags), item);
+      });
+      return { variantsByEmail, rows };
+    }
+
+    // Handles clicking "Get saved changes": reads the tactic's saved emails again from
+    // Email_Repository and loads the newest saved version of each email shown.
     async function refreshSavedChanges() {
       const button = document.querySelector('[data-get-changes]');
       const statusEl = document.querySelector('[data-get-changes-status]');
@@ -8486,29 +8519,18 @@ All emails in this brief have been confirmed and pushed to the brief.
       statusEl.textContent = 'Pulling saved changes…';
 
       try {
-        const result = await window.tacticEmailStudioApp.callServerTool({
-          name: 'Email_Brief_Schema',
-          arguments: { path: 'Pull', tactic_link: tacticLink, tactic: [{ tactic_link: tacticLink }] },
-        });
-        const response = parseFindStateResponse(result);
-
-        if (result?.isError || result?.error || !response || response.process_flag !== true) {
-          statusEl.textContent = 'Unable to check for saved changes. Please try again.';
-          button.disabled = false;
-          return;
-        }
-
-        applyMetadataFromResponse(response);
-
-        const savedEmails = Array.isArray(response.emails) ? response.emails : [];
-        const variantsByEmail = groupVariantsByEmail(savedEmails);
+        const variantsByEmail = groupVariantsByEmail(await readSavedRows());
         let matched = 0;
 
         emails.forEach((email) => {
           const candidates = variantsByEmail.get(emailKey(email)) || [];
           email.savedVariants = candidates;
 
-          const saved = candidates[0];
+          const raw = email.rawEmail || {};
+          const saved = versionToLoad(candidates, candidates.length ? {
+            audience_secured: raw.audience_secured !== undefined ? raw.audience_secured : candidates[0].audience_secured,
+            email_scheduled: raw.email_scheduled !== undefined ? raw.email_scheduled : candidates[0].email_scheduled,
+          } : null);
 
           if (saved) {
             hydrateEmailFromSavedState(email, saved);
@@ -8551,39 +8573,32 @@ All emails in this brief have been confirmed and pushed to the brief.
       loadingScreen.hidden = false;
     }
 
-    // Entry point that bootstraps the app once the module script has loaded email content (the
-    // Email_Brief_Schema "Pull" response from launch): extracts tactic metadata (link, tasks, marketo
-    // program id, title, author) and brief info (document id, tabs) from the event payload, collapses
-    // the pulled rows to the latest saved version per sequence, normalizes and sorts them into the
-    // internal `emails` array (stashing full version history per email for the saved-draft picker),
-    // auto-assigns default tasks, selects the first email, renders, and reveals the studio UI.
-    window.addEventListener('email-content-loaded', (event) => {
-      const payload = event.detail || {};
+    // Entry point once the launch is confirmed: sets the tactic link and the payload's emails, reads
+    // the saved emails from Email_Repository, keeps the newest version of each (older ones go to the
+    // saved-version picker), sorts them, selects the first and reveals the studio.
+    window.addEventListener('email-content-loaded', async (event) => {
+      const detail = event.detail || {};
 
-      const rawRows = Array.isArray(payload.emails) ? payload.emails : [];
-      const tacticInfo = collectTacticInfo([{ tactic: payload.tactic }, ...rawRows]);
-
-      tacticLink =
-        tacticInfo.tacticLink ||
-        payload._launchTacticUrl ||
-        payload.tactic_link ||
-        payload.tacticLink ||
-        '';
-      tacticTasks = tacticInfo.tacticTasks;
-      briefDocumentId = payload.brief_document_id || '';
-      // Brief tabs come from Email_Utility get_brief_tabs_name (loadBriefTabs), not the load payload.
-      // Start the fetch now so the tab picker is ready by the time someone pushes or builds.
+      // Without a link, the tactic ID stands in: tacticIdFromLink returns it unchanged, and the
+      // repository's tactic_details.tactic_link replaces it after the first read.
+      tacticLink = detail.tactic_link || detail.tactic_id || '';
+      payloadEmails = payloadEmailsFrom(detail.emailPrograms, detail.eventPrograms);
+      tacticTasks = [];
+      briefDocumentId = '';
+      // Brief tabs come from Email_Utility get_brief_tabs_name (loadBriefTabs), started as soon as the
+      // brief ID is known (applyRepositoryMetadata).
       emailBriefTabs = null;
-      eventEmailBaseline = {}; // read again for this tactic on the next event email save
-      if (briefDocumentId) {
-        loadBriefTabs().catch((error) => console.error('Could not read the brief tabs', error));
-      }
-      marketoProgramId = tacticInfo.marketoProgramId;
-      tacticTitle = tacticInfo.tacticTitle;
-      taskAuthor = tacticInfo.taskAuthor;
+      eventEmailBaseline = {};
 
-      const variantsByEmail = groupVariantsByEmail(rawRows);
-      const rows = Array.from(variantsByEmail.values()).map((group) => group[0]);
+      let savedRows;
+      try {
+        savedRows = await readSavedRows();
+      } catch (error) {
+        showLoadError(error.message || 'Unable to load the saved emails for this tactic.');
+        return;
+      }
+
+      const { variantsByEmail, rows } = rowsToShow(savedRows);
 
       const sortedRows = rows
         .slice()
@@ -8597,8 +8612,8 @@ All emails in this brief have been confirmed and pushed to the brief.
         return;
       }
       emails.forEach((email, index) => {
-        // normalizeEmail doesn't know about the saved `state` field, so without this every email
-        // would start as "Browsing" on load even if it was already confirmed/built/approved.
+        // normalizeEmail doesn't read the saved stage, so without this every email would start as
+        // not saved even when it was already pushed, built or approved.
         hydrateEmailFromSavedState(email, sortedRows[index]);
         email.savedVariants = variantsByEmail.get(emailKey(email)) || [];
       });

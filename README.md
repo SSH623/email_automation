@@ -1,6 +1,17 @@
 # Email Automation
 
-Email Automation is one project made of four Workato MCP apps. Together they cover the email campaign workflow, from picking a tactic to building and approving its emails. Tactic Selection and Brief Builder are **v1**, Email Studio is **v2.4**, and the Email Revision App is **v1.7**. Email Studio and the Email Revision App are being merged into one app, **Email_Studio** (v3.1, Sandbox only, in progress under `Workfront/`).
+Email Automation is one project made of four Workato MCP apps. Together they cover the email campaign workflow, from picking a tactic to building and approving its emails. Tactic Selection and Brief Builder are **v1**, Email Studio is **v2.4**, and the Email Revision App is **v1.7** in Production. The new Workfront versions, all Sandbox only and in progress under `Workfront/`, are **Email_Studio v3.2** (Email Studio and the Email Revision App merged into one app), **Brief Builder v2.0** and the **`tactic-email-studio` skill v1.0**.
+
+## Latest changes (2026-12-08)
+
+| What | Version | In short |
+| --- | --- | --- |
+| **Brief Builder (Workfront)** | v2.0, new | Loads the brief with `Email_Utility` → `get_email_brief` using the Workfront `tactic_id`, in one call instead of a check plus polling. The tactic is not eligible when `number_of_email` is zero or empty. Enhance with AI moved to `Email_Utility` → `enhance_with_ai`. The screen is unchanged; the Confirm prompt carries more tactic details. |
+| **Email_Studio (Workfront)** | v3.2 | Loads from `Email_Repository` (`read_email_program`, `read_event_email`) and the skill's payload instead of `Email_Brief_Schema` "Pull". The subject line and preheader picker comes from the data (`single_option` is gone). Audience-secured or scheduled emails keep their template and layout. Has its first tests. |
+| **`tactic-email-studio` skill** | v1.0 | Moved to `Workfront/tactic-email-studio/`. Tool name is `Email_Utility`. Calls `Email_Brief_Builder` with `tactic_id`. Uses `number_of_email` (pre-event emails). `single_option` removed. New schemas for `get_email_brief` and `enhance_with_ai`. |
+| **Email Studio and Email Revision App (Sandbox)** | v2.5 and v1.8, Sandbox only | Body paragraphs keep double spaces and blank lines; Email Studio bullets are saved without an inner `<p>`. Production is unchanged. |
+
+Details for each are in the changelogs below.
 
 ## Workflow
 
@@ -15,9 +26,11 @@ Email Automation is one project made of four Workato MCP apps. Together they cov
 | --- | --- | --- |
 | **Tactic Selection** | Search and filter the available tactic library by status, then send a selected tactic and its context to chat. | v1 |
 | **Brief Builder** | Validate a tactic's email support, load its generated brief, choose or edit suggested copy, optionally enhance fields with AI, and send a structured brief to the email composer. | v1 |
+| **Brief Builder** (Workfront) | The same screen, loading the saved brief from `Email_Utility` (`get_email_brief`) by Workfront tactic ID. Opened by the `tactic-email-studio` skill through `Email_Brief_Builder`. | v2.0, Sandbox, in progress |
 | **Email Studio** | Load saved email drafts for a tactic, edit and preview email content, and customize templates, layouts, rich text, calls to action, and banners. | v2.4 |
 | **Email Revision App** | Load one email for revision, edit and enhance its content, save drafts, push to the brief, build and approve it. | v1.7 |
-| **Email_Studio** (merge) | Email Studio and the Email Revision App in one app, loaded by the `tactic-email-studio` skill for create and edit alike. The content preview is unchanged from Email Studio. | v3.1, Sandbox, in progress |
+| **Email_Studio** (merge) | Email Studio and the Email Revision App in one app, loaded by the `tactic-email-studio` skill for create and edit alike. The content preview is unchanged from Email Studio. | v3.2, Sandbox, in progress |
+| **`tactic-email-studio` skill** | The Claude skill that runs the email flow: builds the brief (Brief Builder), writes or edits the emails and loads them into Email_Studio. | v1.0, in progress |
 
 ## Repository Layout
 
@@ -39,14 +52,19 @@ email_automation/
 		Production/email_revision.html
 		Sandbox/email_revision.html
 	Workfront/
+		Brief Builder/
+			email_brief_builder.html
 		Email Studio/
 			Email_Studio_Sandbox.html
-			tactic-email-studio-full/
+			tests/subject_preheader_options.test.mjs
+		tactic-email-studio/
 ```
 
-`Workfront/Email Studio/` holds the merged Email_Studio app (Sandbox only for now) and `tactic-email-studio-full/`, the `tactic-email-studio` skill it is built against. The skill is the source of truth for the payload the app receives (`references/tools/schemas/Tactic_Email_Studio.json`, `references/shared/email-studio-load.md`).
+`Workfront/` holds the new Workfront versions, Sandbox only for now: the merged Email_Studio app, the Workfront Brief Builder, and `tactic-email-studio/`, the `tactic-email-studio` skill they are built against (it moved here from `Workfront/Email Studio/tactic-email-studio-full/`). The skill is the source of truth for the payload the app receives (`references/tools/schemas/Tactic_Email_Studio.json`, `references/shared/email-studio-load.md`).
 
 Use the `Production` copy for the deployed app and the `Sandbox` copy for development and testing.
+
+Email_Studio has tests for its subject line and preheader options. Run them with `node --test "Workfront/Email Studio/tests/"`.
 
 ## Runtime
 
@@ -71,16 +89,44 @@ If an app loads from a new domain, add it to this table and to the app's allowed
 | App | Version | Notes |
 | --- | --- | --- |
 | Tactic Selection | v1 | Initial release. Production and Sandbox are identical. |
+| Brief Builder (Workfront) | v2.0 | Sandbox only, in progress, in `Workfront/Brief Builder/`. Loads the brief with `Email_Utility` `get_email_brief` by `tactic_id`; eligibility from `number_of_email`; Enhance with AI through `Email_Utility`. The `App` version in the file is `2.0.0`. See the changelog below. |
 | Brief Builder | v1 | Initial release. Sandbox adds help text for the event fields (time zone, start time, end time, location, title) that Production does not have yet. |
-| Email Studio | v2.4 | Full-screen mode: an Expand button opens the app full screen in Claude, with settings on the left and Template and layout above the preview on the right. The compact chat view is unchanged. Production and Sandbox are identical. See the changelog below. |
-| Email_Studio (merge) | v3.1 | Sandbox only, in progress. Started from Email Studio v2.4. Adds Enhance with AI, mandatory CTA URL UTMs and a read-only task link; removes Push All to Brief and task picking. Saves to `Email_Repository` (`stage`), releases through `Email_Release`, and activates confirmation and waitlist autoresponders instead of scheduling them. See the changelog below. |
-| Email Revision App | v1.7 | Full-screen mode, the same as Email Studio v2.4. Loads one email for revision, with Enhance with AI on body paragraphs. Long or HTML tool errors are replaced by a short message. Saves through `Email_Brief_Schema` "Save_Revision". Single-email push only, and the CTA URL keeps its UTM parameters. Audience-secured or scheduled emails keep their received send date and banner, build against their own Marketo program, and pre-event/post-event ones also keep their template and layout. Production and Sandbox are identical. See the changelog below. |
+| Email Studio | v2.4 (Production), v2.5 (Sandbox) | v2.5, Sandbox only: double spaces, blank lines and bullets are kept in body paragraphs. v2.4: full-screen mode: an Expand button opens the app full screen in Claude, with settings on the left and Template and layout above the preview on the right. The compact chat view is unchanged. Production and Sandbox are identical. See the changelog below. |
+| Email_Studio (merge) | v3.2 | Sandbox only, in progress. Started from Email Studio v2.4. Loads from `Email_Repository` and the skill's payload (v3.2). The `App` version in the file is `3.2.0`. Adds Enhance with AI, mandatory CTA URL UTMs and a read-only task link; removes Push All to Brief and task picking. Saves to `Email_Repository` (`stage`), releases through `Email_Release`, and activates confirmation and waitlist autoresponders instead of scheduling them. See the changelog below. |
+| `tactic-email-studio` skill | v1.0 | In `Workfront/tactic-email-studio/`. First versioned release; the version is also at the top of `SKILL.md`. See the changelog below. |
+| Email Revision App | v1.7 (Production), v1.8 (Sandbox) | v1.8, Sandbox only: double spaces and blank lines are kept in body paragraphs. v1.7: full-screen mode, the same as Email Studio v2.4. Loads one email for revision, with Enhance with AI on body paragraphs. Long or HTML tool errors are replaced by a short message. Saves through `Email_Brief_Schema` "Save_Revision". Single-email push only, and the CTA URL keeps its UTM parameters. Audience-secured or scheduled emails keep their received send date and banner, build against their own Marketo program, and pre-event/post-event ones also keep their template and layout. Production and Sandbox are identical. See the changelog below. |
 
-When Sandbox changes are promoted to Production, bump the version here and add an entry to the app's changelog. Production keeps a single file; earlier versions live in the git history. Put the release date under each changelog entry.
+When Sandbox changes are promoted to Production, bump the version here and add an entry to the app's changelog. The Workfront apps and the skill also bump their version once per push, with one changelog entry per push (commits between two pushes share it), and keep the version written in the file in step (`new App({ version })` in the apps, the line under the title in `SKILL.md`). Production keeps a single file; earlier versions live in the git history. Put the release date under each changelog entry.
 
 ## Email_Studio (merge) Changelog
 
-Sandbox is `Workfront/Email Studio/Email_Studio_Sandbox.html`, started as a copy of Email Studio v2.4 and merged with the Email Revision App. The `tactic-email-studio` skill in `Workfront/Email Studio/tactic-email-studio-full/` is the source of truth; the content preview must keep matching the Marketo email template and is not changed. Each push adds the next version here; commits between two pushes belong to the same version.
+Sandbox is `Workfront/Email Studio/Email_Studio_Sandbox.html`, started as a copy of Email Studio v2.4 and merged with the Email Revision App. The `tactic-email-studio` skill in `Workfront/tactic-email-studio/` is the source of truth; the content preview must keep matching the Marketo email template and is not changed. Each push adds the next version here; commits between two pushes belong to the same version.
+
+### v3.2
+
+Committed 2026-12-08. Sandbox only. `App` version in the file: `3.2.0`.
+
+**Loading from `Email_Repository` instead of `Email_Brief_Schema` "Pull"**
+- On launch the app reads the skill's `Tactic_Email_Studio` input: `email_programs[]` (email program emails) and `event_program[]` (confirmation, waitlist), each with its tactic link or ID and `email_type`. It no longer calls `Email_Brief_Schema`.
+- Saved emails are read with `read_email_program` (every saved version, plus `email_brief_schema` with `tactic_details`, `brief_tabs` and `task_list`) and, only when the load includes them, `read_event_email` per event type. "Event email not found" means nothing is saved yet and is not an error.
+- When the skill sent emails, only those are shown; a sent email with nothing saved yet is shown from the payload. Without a payload, every saved email program is shown.
+- The task's lock flags and schedule come fresh from `task_list` (matched by `task_id`) and win over the saved copy.
+- "Get saved changes" (↻) uses the same reads.
+- Tactic link, title, author, Marketo program and brief ID come from `email_brief_schema[0].tactic_details[0]`; the brief tabs fetch starts as soon as the brief ID is known.
+
+**Which saved version loads**
+- An audience-secured or scheduled email loads its newest **approved** version (it can only be in that state after approval). Any other email loads its newest version.
+
+**Subject line and preheader options come from the data**
+- `single_option` is no longer read. Each field shows its filled options: none or one is a plain input, two or three add the 1/2/3 buttons.
+- The saved `selected_subject_line_index` / `selected_preheader_text_index` picks the active option (1 when missing or out of range; older rows' `selected_preheader_index` is read too).
+- Typing or an AI rewrite changes only the active option; switching never overwrites another one. Saves send every filled option in `_1`–`_3` plus the active text and its index.
+
+**Locked designs**
+- Audience-secured or scheduled emails keep their template and layout: the Template and layout box is hidden, as for reminders, and the guidance skips that step.
+
+**Tests**
+- New `Workfront/Email Studio/tests/subject_preheader_options.test.mjs` (7 tests, run with `node --test "Workfront/Email Studio/tests/"`).
 
 ### v3.1
 
@@ -117,13 +163,13 @@ Committed 2026-12-07. Sandbox only.
 **Saved versions per email**
 - Saved versions are grouped by email type plus sequence (`emailKey`), not sequence alone, so `pre_event` 1, `reminder-7D` 1 and `post_event_attendee` 1 are three emails. The newest by `draft_datetime` loads; the rest stay in the saved-version picker.
 
-**Skill schemas** (`tactic-email-studio-full/references/tools/schemas/`)
+**Skill schemas** (then in `tactic-email-studio-full/references/tools/schemas/`, now `Workfront/tactic-email-studio/`)
 - `email_repository.save_email_program.json` and `read_email_program.json`: `state` → `stage`; `read_email_program` notes list its return cases.
 - `email_repository.read_event_email.json`: input adds `event_program` (`email_type`: `confirmation` or `waitlist`); notes list its return cases.
 
 **Not done yet**
-- Loading from `read_email_program` / `read_event_email` instead of `Email_Brief_Schema` "Pull" (also for "Get saved changes").
-- Reading the skill's `Tactic_Email_Studio` payload (`scope`, `mode`, `single_option`, lock flags) and the Email Revision App's edit-only flow.
+- Loading from `read_email_program` / `read_event_email` instead of `Email_Brief_Schema` "Pull" (also for "Get saved changes"). Done in v3.2.
+- Reading the skill's `Tactic_Email_Studio` payload (`scope`, `mode`, lock flags) and the Email Revision App's edit-only flow. Payload and lock flags done in v3.2.
 
 ### v3.0
 
@@ -153,12 +199,74 @@ Committed 2026-12-05. Sandbox only.
 - New: Save and Build apply the same rule just before sending, and use the default `https://mongodb.com?utm_…` when the CTA URL is empty or invalid, so `cta_url` is never sent empty or without UTMs.
 
 **Not done yet**
-- Reading the skill's `Tactic_Email_Studio` payload (`tactic_link`, `scope`, `emails[]` with `mode`, `email_program_id`, `single_option`, lock flags, `email_launch_date`) and moving reads/saves to `email_repository`. Load still uses `Email_Brief_Schema` "Pull".
+- Reading the skill's `Tactic_Email_Studio` payload (`tactic_link`, `scope`, `emails[]` with `mode`, `email_program_id`, lock flags, `email_launch_date`) and moving reads/saves to `email_repository`. Load still uses `Email_Brief_Schema` "Pull".
 - Porting the Email Revision App's edit-only flow and the uncommitted bullet/whitespace fixes (whitespace fixes done in v3.1).
+
+## Brief Builder (Workfront) Changelog
+
+The Workfront Brief Builder is `Workfront/Brief Builder/email_brief_builder.html`, Sandbox only. It started from Brief Builder v1 and keeps its screen exactly as it was; only where the data comes from changed. Each push adds the next version here.
+
+### v2.0
+
+Committed 2026-12-08. Sandbox only. `App` version in the file: `2.0.0`.
+
+**How it opens**
+- The `tactic-email-studio` skill calls `Email_Brief_Builder` with `{ "tactic_id": "<32-character Workfront project ID>" }`, after `Email_Utility` → `build_email_brief` has created and saved the brief.
+- The app reads `tactic_id` from its launch arguments (`?tactic_id=` in the page URL as a fallback). If the skill passed a permalink instead, it waits for the ID that `Email_Brief_Builder` returns.
+
+**Loading the brief: `Email_Utility` → `get_email_brief`**
+- One call, `{ process_name: "get_email_brief", tactic_id }`. It replaces the `Email_Brief_Builder` validation call and the `Email_Studio_Utilities` `build_email_brief` polling (up to 10 tries); the brief already exists, so there is nothing to poll.
+- Options per field come from `email_brief_schema[].languages[].outputs`; tactic facts from `tactic_details[0]`.
+- `process_flag: false`: "Email brief not found".
+- `number_of_email` (in `tactic_details`) zero or empty: "This tactic isn't eligible for an email brief", because there are no email tasks associated with it. `number_of_email` is the number of pre-event (promotional) emails; the two post-event (operational) emails are always generated on top.
+- A brief with no generated options still opens the form with the tactic details filled in.
+
+**Enhance with AI: `Email_Utility` → `enhance_with_ai`**
+- Sends `{ process_name: "enhance_with_ai", msg }`. Success is `process_flag` true; the text is read from `msg`, or `response_data[0].enahnced_text` (the recipe's spelling) when `msg` is empty.
+
+**The Confirm prompt carries more**
+- New tactic details with descriptions: `tactic_id`, `tactic_author`, `brief_id`, `brief_link`, `event_program_id`, `event_name`, `event_location`, `event_description`, `number_of_email`.
+- `task_list`, `brief_tabs` and `response_data` from the brief.
+- `primary_cta_text_options`: the generated primary CTA options for the shown language (the form has no CTA text field, so the requester does not pick one).
+
+## tactic-email-studio skill Changelog
+
+The skill is in `Workfront/tactic-email-studio/` (moved from `Workfront/Email Studio/tactic-email-studio-full/`). It is the source of truth for the payloads the Workfront apps receive. The installed plugin copies in Claude are only updated when the plugin is republished from this folder. Each push adds the next version here.
+
+### v1.0
+
+Committed 2026-12-08. First versioned release; the version is also under the title in `SKILL.md`.
+
+**Folder**
+- Moved to `Workfront/tactic-email-studio/`.
+
+**Tool name `Email_Utility`**
+- Every reference to `email_utility` now says `Email_Utility`. The schema file names (`email_utility.<process>.json`) are unchanged.
+
+**Brief Builder flow** (`create/SKILL.md`, `references/shared/glossary.md`)
+- `build_email_brief` is called with the raw `tactic_id` (the 32-character Workfront project ID), never the link. Its reply carries only `msg` (for example "Please load Brief Builder now"), no brief data.
+- Then `Email_Brief_Builder` is called with exactly `{ "tactic_id": "<tactic_id>" }`: the same ID, no other keys. The app reads the brief itself with `get_email_brief`.
+- `number_of_emails` in the 12 brief fields is now `number_of_email`: the number of pre-event (promotional) emails, taken as given and never counted from tasks. The two post-event emails are always generated on top. It supplies the input schema's `number_of_emails`.
+- Hard stop when `number_of_email` is zero or empty: "This tactic isn't eligible for an email brief: there are no emails associated with it."
+
+**`single_option` removed** (`create/`, `edit/`, `references/shared/email-studio-load.md`, `glossary.md`, `Tactic_Email_Studio.json`)
+- Email Studio decides between one field and the 1/2/3 picker from how many subject lines and preheaders are filled. One value: fill `_1` only. Composed pre-event and post-event emails: three distinct values. Always fill the selected text and its index.
+
+**Schemas** (`references/tools/schemas/`)
+- `Email_Brief_Builder.json`: input `tactic_id` (raw ID or permalink); output `process_flag`, `tactic_id`, `msg` ("Valid tactic", "No email task", "Invalid tactic Id").
+- New `email_utility.get_email_brief.json` and `email_utility.enhance_with_ai.json`, both called by the Brief Builder app only; listed in the schemas README, the glossary and `references/tools/email-editor-utility.md`.
 
 ## Email Revision App Changelog
 
 Production is `Email Revision App/Production/email_revision.html` and Sandbox is `Email Revision App/Sandbox/email_revision.html` (started as a copy of Email Studio v2.3). Each push adds the next version here. Commits made between two pushes all belong to the same version and are listed under it.
+
+### v1.8
+
+Committed 2026-12-08. Sandbox only; Production stays v1.7.
+
+**Body paragraph spacing**
+- Body paragraphs keep double spaces and blank lines: they are saved as non-breaking spaces and `<p><br></p>`, and the editor opens with `preserveWhitespace`, so a paragraph no longer expands or collapses when clicked.
+- Clicking from one paragraph to another keeps the first one's text (like Done) instead of discarding it. AI "Use this" keeps the spacing.
 
 ### v1.7
 
@@ -375,6 +483,15 @@ Committed 2026-11-13.
 - **Setup:** the banner preview only loads once the image domains are allowed in the app's resource settings. See [App Setup](#app-setup).
 
 ## Email Studio Changelog
+
+### v2.5
+
+Committed 2026-12-08. Sandbox only; Production stays v2.4.
+
+**Bullets and spacing in body paragraphs**
+- Bullets are saved as `<li>text</li>` without an inner `<p>`, so lists are no longer double-spaced in Gmail and Outlook.
+- Body paragraphs keep double spaces and blank lines (saved as non-breaking spaces and `<p><br></p>`); the editor opens with `preserveWhitespace`.
+- Clicking from one paragraph to another keeps the first one's text (like Done) instead of discarding it.
 
 ### v2.4
 

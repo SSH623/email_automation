@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "tool": "Email_Utility",
+  "process_name": "get_task_details",
+  "description": "Details of one task, from a task ID. Response is wrapped in `result`. Returns the task's child steps only.",
+  "input_status": "confirmed",
+  "output_status": "partial",
+  "input": {
+    "type": "object",
+    "properties": {
+      "process_name": {
+        "const": "get_task_details"
+      },
+      "task_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "process_name",
+      "task_id"
+    ],
+    "additionalProperties": false
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "result": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "process_flag": {
+                "const": true
+              },
+              "msg": {
+                "const": "Valid Task ID"
+              },
+              "task_list": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "email_groups": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "group_name": {
+                            "type": "string",
+                            "description": "Pre-Event Emails, Post-Event Emails, Email Campaign Add On, Unknown"
+                          },
+                          "email_tasks": {
+                            "type": "array",
+                            "items": {
+                              "type": "object"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "orphans": {
+                      "type": "array",
+                      "description": "The child steps of the task: Segmentation build, Create brief and email asset build, Technical QA, Audience securing, Email scheduled",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "task_id": {
+                            "type": "string"
+                          },
+                          "task_name": {
+                            "type": "string"
+                          },
+                          "parent_id": {
+                            "type": "string",
+                            "description": "The email task's own ID"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "required": [
+              "process_flag",
+              "msg",
+              "task_list"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "process_flag": {
+                "const": false
+              },
+              "msg": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "process_flag",
+              "msg"
+            ]
+          }
+        ]
+      }
+    },
+    "required": [
+      "result"
+    ]
+  },
+  "notes": "Confirmed from a real response. It does NOT return: tactic, tactic_id, email_program_id, audience_secured, email_scheduled, schedule_time, schedule_time_zone, email_launch_date, is_recipient_time_zone. The given task_id appears as parent_id of every child step. Step names end with the task name, e.g. 'Email 1 (<tactic name>)'."
+}

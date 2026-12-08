@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "tool": "Email_Utility",
+  "process_name": "get_email_brief",
+  "description": "Reads the saved email brief for a tactic from the Tactic_Brief collection. Called by the Brief Builder app, not the skill.",
+  "input_status": "confirmed",
+  "output_status": "confirmed",
+  "input": {
+    "type": "object",
+    "properties": {
+      "process_name": { "const": "get_email_brief" },
+      "tactic_id": { "type": "string", "description": "Workfront project ID. Treat as required: without it the process returns process_flag false." }
+    },
+    "required": ["process_name", "tactic_id"]
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "process_flag": { "type": "boolean" },
+      "msg": { "type": "string" },
+      "response_data": { "type": "array", "items": { "type": "object", "properties": { "task_id": {}, "task_name": {}, "enahnced_text": {}, "banner_image": {} } } },
+      "brief_tabs": { "type": "array", "items": { "type": "object", "properties": { "brief_tab_id": {}, "brief_tab_name": {} } } },
+      "tactic_details": { "type": "array", "items": { "type": "object", "properties": {
+        "tactic_id": {}, "tactic_title": {}, "tactic_link": {}, "tactic_author": {}, "tactic_format": {},
+        "tactic_co_marketing_partner": {}, "secondary_co_marketing_partner": {}, "job_function": {}, "persona": {}, "vendor": {},
+        "brief_id": {}, "brief_link": {}, "event_program_id": {}, "event_name": {}, "event_link": {},
+        "event_start_date": {}, "event_end_date": {}, "event_location": {}, "event_description": {},
+        "number_of_email": { "description": "Number of pre-event (promotional) emails; the two post-event emails are always generated and not counted. Zero or empty means the tactic is not eligible for an email brief." } } } },
+      "email_brief_schema": { "type": "array", "items": { "type": "object", "properties": { "languages": { "type": "array", "items": { "type": "object", "properties": {
+        "language": {}, "language_code": {},
+        "outputs": { "type": "array", "items": { "type": "object", "properties": {
+          "option": { "type": "integer" },
+          "key_takeaways": {}, "key_takeaways_type": {}, "event_pitch": {}, "event_pitch_type": {},
+          "audience_description": {}, "audience_description_type": {}, "session_details": {}, "session_details_type": {},
+          "event_speaker": {}, "event_speaker_type": {}, "primary_cta_text": {}, "primary_cta_text_type": {},
+          "partner_contribution": {}, "partner_contribution_type": {}, "offer_details": {}, "offer_details_type": {} } } } } } } } } },
+      "task_list": { "type": "array", "items": { "type": "object", "properties": { "group_name": {}, "email_tasks": { "type": "array", "items": { "type": "object", "properties": {
+        "task_id": {}, "task_name": {}, "email_type": {}, "email_launch_date": {}, "email_program_id": {}, "task_author": {},
+        "email_scheduled": { "type": "boolean" }, "audience_secured": { "type": "boolean" },
+        "schedule_time": {}, "schedule_time_zone": {}, "is_recipient_time_zone": { "type": "boolean" },
+        "steps": { "type": "array", "items": { "type": "object", "properties": { "task_id": {}, "task_name": {}, "step_type": {} } } } } } } } } }
+    },
+    "required": ["process_flag"]
+  },
+  "notes": [
+    "The recipe spells response_data.enahnced_text this way.",
+    "schedule_time and schedule_time_zone are set only when email_scheduled is true."
+  ]
+}
