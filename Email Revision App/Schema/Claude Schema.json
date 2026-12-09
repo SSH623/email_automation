@@ -1,0 +1,71 @@
+{
+  "email_details": [
+    {
+      "email_name": "mongodb60afarewellandwhatsnext-pre-event-1",
+      "email_stage": "pre_event",
+      "email_type": "pre_event",
+      "email_label": "mongodb60afarewellandwhatsnext-pre-event-1",
+      "email_sequence": 1,
+      "email_subject_line_1": "O que vem depois do MongoDB 6.0? Workshop prático",
+      "email_preheader_text_1": "Um workshop virtual e prático para avaliar seus próximos passos.",
+      "email_body_para_1": "<p><strong>Planejando o que vem depois do MongoDB 6.0?</strong> Participe do workshop virtual e prático <em>MongoDB 6.0- A Farewelland Whats Next</em> para explorar aspectos da migração e sair com um caminho mais claro para avaliar seus próximos passos.</p>",
+      "email_body_para_2": "<p>Durante o workshop, você vai:</p><ul><li>identificar as principais considerações para migrar do MongoDB 6.0 para as versões atuais do MongoDB;</li><li>delinear próximos passos práticos para o planejamento da migração;</li><li>sair com mais clareza sobre como avaliar o que fazer em seguida.</li></ul>",
+      "email_body_para_3": "<p>O workshop acontece em <strong>18 de janeiro de 2027</strong>, das 12h às 14h (horário de Brasília), em formato virtual. É pensado para desenvolvedores, engenheiros de software, profissionais de DevOps e DBA e estudantes.</p><br><p>Uma iniciativa em co-marketing com o Google.</p><br><p>Até lá,</p><br><p>A equipe MongoDB</p>",
+      "email_cta_text": "Inscreva-se no workshop",
+      "email_cta_url": "https://mongodb60-afarewellandwhatsnext.splashthat.com?utm_source=marketo&utm_medium=email&utm_campaign=mongodb60afarewellandwhatsnext_18_01_2027_live&utm_content=pre-event-email-4",
+      "email_banner_image": "https://info.mongodb.com/rs/149-CBJ-136/images/image-full-width-620x220-2x.png",
+      "email_eyebrow": "Evento virtual",
+      "email_event_title": "MongoDB 6.0- A Farewelland Whats Next",
+      "email_event_datetime": "Segunda-feira, 18 de janeiro de 2027 às 12:00 (horário de Brasília)",
+      "email_from_name": "MongoDB",
+      "email_reply_to_email_address": "noreply@mongodb.com",
+      "email_utm_source": "marketo",
+      "email_utm_medium": "email",
+      "email_utm_campaign": "mongodb60afarewellandwhatsnext_18_01_2027_live",
+      "email_utm_content": "pre-event-email-4",
+      "email_template": "Promotional-Image Header",
+      "email_layout": "Grey-Card-Layout",
+      "email_template_found": true,
+      "email_layout_found": true,
+      "email_marketo_program_id": "16766",
+      "email_task_id": "MAAAAAESAYdx",
+      "email_task_link": "https://www.wrike.com/open.htm?id=4597057393",
+      "email_task_name": "MongoDB 6.0- A Farewelland Whats Next Email 1",
+      "email_state": "draft",
+      "email_locale": "pt-BR",
+      "email_language": "Portuguese",
+      "email_schedule": false,
+      "audience_secured": true,
+      "restrictions_audience_secured": true,
+      "restrictions_send_within_24_hours": false,
+      "restrictions_template_locked": true,
+      "restrictions_layout_locked": true,
+      "restrictions_copy_editing_allowed": true,
+      "restrictions_preserve_send_schedule": true,
+      "metadata_event_slug": "mongodb60afarewellandwhatsnext"
+    }
+  ],
+  "event_details": [
+    {
+      "event_time_start_local": "2027-01-18 12:00",
+      "event_time_end_local": "2027-01-18 14:00",
+      "timezone": "America/Sao_Paulo",
+      "location": "Virtual",
+      "description": "During the webinar you'll learn about emerging technologies, best practices, and discuss industry trends and challenges with your peers in a private intimate environment.",
+      "calendar_links_google": "https://calendar.google.com/calendar/render?action=TEMPLATE&text=MongoDB%206.0-%20A%20Farewelland%20Whats%20Next&dates=20270118T150000Z/20270118T170000Z&details=During%20the%20webinar%20you%27ll%20learn%20about%20emerging%20technologies%2C%20best%20practices%2C%20and%20discuss%20industry%20trends%20and%20challenges%20with%20your%20peers%20in%20a%20private%20intimate%20environment.&location=Virtual",
+      "calendar_links_outlook_365": "https://outlook.office.com/calendar/0/deeplink/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=MongoDB%206.0-%20A%20Farewelland%20Whats%20Next&startdt=2027-01-18T15%3A00%3A00Z&enddt=2027-01-18T17%3A00%3A00Z&body=During%20the%20webinar%20you%27ll%20learn%20about%20emerging%20technologies%2C%20best%20practices%2C%20and%20discuss%20industry%20trends%20and%20challenges%20with%20your%20peers%20in%20a%20private%20intimate%20environment.&location=Virtual",
+      "calendar_links_outlook_com": "https://outlook.live.com/calendar/0/deeplink/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=MongoDB%206.0-%20A%20Farewelland%20Whats%20Next&startdt=2027-01-18T15%3A00%3A00Z&enddt=2027-01-18T17%3A00%3A00Z&body=During%20the%20webinar%20you%27ll%20learn%20about%20emerging%20technologies%2C%20best%20practices%2C%20and%20discuss%20industry%20trends%20and%20challenges%20with%20your%20peers%20in%20a%20private%20intimate%20environment.&location=Virtual",
+      "calendar_links_yahoo": "https://calendar.yahoo.com/?v=60&title=MongoDB%206.0-%20A%20Farewelland%20Whats%20Next&st=20270118T150000Z&et=20270118T170000Z&desc=During%20the%20webinar%20you%27ll%20learn%20about%20emerging%20technologies%2C%20best%20practices%2C%20and%20discuss%20industry%20trends%20and%20challenges%20with%20your%20peers%20in%20a%20private%20intimate%20environment.&in_loc=Virtual"
+    }
+  ],
+  "tactic_details": [
+    {
+      "tactic_link": "https://www.wrike.com/open.htm?id=4597057313",
+      "tactic_title": "MongoDB 6.0- A Farewelland Whats Next",
+      "task_author": "shivam.sharma@mongodb.com",
+      "tactic_marketo_program_id": "16699",
+      "brief_document_id": "1ppRMHHbVwgRf13nEaIb_2MT_r_aYjgXTHw3VAZQFgSs",
+      "tab_name": "Tab 1"
+    }
+  ]
+}

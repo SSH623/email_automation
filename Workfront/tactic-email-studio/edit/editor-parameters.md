@@ -1,6 +1,6 @@
 # Editor parameters
 
-Used at the launch step of both paths, and for event fields and calendar links before it. Launch rules (editor last, success message) are in SKILL.md.
+Used at the launch step of both paths, and for event fields and calendar links before it. Launch rules (editor last, success message) are in edit-mode.md.
 
 ## Contents
 
@@ -44,7 +44,7 @@ Every email type passes a CTA URL, including the types that leave CTA text empty
 
 Claude may generate only these values. The marketer makes every other copy edit in the editor.
 
-1. **Empty or placeholder content tokens:** any email content token that is part of the email's syntax ("Tokens by email type" above), such as `event_title`, `event_datetime`, body paragraphs, and, where the syntax has them, `eyebrow` and `cta_text`, that the source (automation-platform tokens or brief) returns empty or as a placeholder (`{{...}}`, `TBD`, `Select`, or similar). Keep generated values short and plain, follow the syntax file's defaults where there is one, and write them in the email's language ("Language" in SKILL.md). Event display fields follow "Event fields and calendar links" below. If the source already provides a value, keep it; never overwrite or rewrite existing content.
+1. **Empty or placeholder content tokens:** any email content token that is part of the email's syntax ("Tokens by email type" above), such as `event_title`, `event_datetime`, body paragraphs, and, where the syntax has them, `eyebrow` and `cta_text`, that the source (automation-platform tokens or brief) returns empty or as a placeholder (`{{...}}`, `TBD`, `Select`, or similar). Keep generated values short and plain, follow the syntax file's defaults where there is one, and write them in the email's language ("Language" in edit-mode.md). Event display fields follow "Event fields and calendar links" below. If the source already provides a value, keep it; never overwrite or rewrite existing content.
 2. **Calendar links and the calendar description:** links when none exist or the existing ones don't match the event (see "Calendar links" below); the description is built by rule, not written ("Calendar description" below).
 3. **CTA URL with UTMs:** for every email whose content has no real CTA URL: the event landing page (`tactic.event_landing_page`), or the default `https://www.mongodb.com`, with the UTM parameters appended; see "CTA URL" under "UTM, CTA URL and event slug rules" below.
 
@@ -69,7 +69,7 @@ Token names in the brief/platform map to live editor fields as below. Live field
 | `email_utm_medium` | `utm_medium` | Source | Default `email` |
 | `email_utm_campaign` | `utm_campaign` | Source | UTM rule below |
 | `email_utm_content` | `utm_content` | Source | UTM rule below |
-| `email_stage`, `email_type` | — | Stage table under "Identify the email family and route" in SKILL.md | — |
+| `email_stage`, `email_type` | — | Stage table under "Identify the email family and route" in edit-mode.md | — |
 | `email_sequence` | — | Path values below | — |
 | `email_label`, `email_task_link`, `email_task_id`, `email_task_name` | — | Path values below | — |
 | `email_marketo_program_id` | — | Path values below | — |
@@ -109,7 +109,7 @@ Field-by-field sources are in Step 6 of confirmation-waitlist-path.md. These val
 - **Event slug (every path):** build it from `tactic.tactic_title`. Keep only English letters (A–Z, a–z) and spaces; drop digits and every other character; replace each run of spaces with one `-`; trim leading and trailing `-`; lowercase. Example: `MongoDB 6.0: A Farewell & What's Next` → `mongodb-a-farewell-whats-next`. Use it for `metadata_event_slug` and for any UTM value that must be generated. Standard path uses the same hyphen form.
 - **Email label:** use the returned `marketo_program_body.email_label` as is. Only when it is blank or a placeholder, build it as `{event_slug}-{stage}-1`, for example `mongodb-a-farewell-whats-next-confirmation-1` or `mongodb-a-farewell-whats-next-waitlist-1`. Never build it from the program name.
 - `email_name` and `email_task_name`: the same value as the email label. This is also the name in the one-line load result
-- `email_stage` / `email_type` from the stage table under "Identify the email family and route" in SKILL.md; `email_utm_content: "{stage}-1"` (see the `utm_content` rule below) when the response leaves it blank.
+- `email_stage` / `email_type` from the stage table under "Identify the email family and route" in edit-mode.md; `email_utm_content: "{stage}-1"` (see the `utm_content` rule below) when the response leaves it blank.
 - `tactic_marketo_program_id` and `email_marketo_program_id`: the tactic program ID.
 - `email_template_found: true`, `email_layout_found: true`. The template and layout for these emails are already set in the tactic's program, so treat them as found. Do not query the brief for a template and do not report `No template`.
 - **Flags:** confirmation and waitlist have no task. Pass `email_scheduled: false` and `audience_secured: false`.
@@ -135,7 +135,7 @@ Field-by-field sources are in Step 6 of confirmation-waitlist-path.md. These val
 ## UTM, CTA URL and event slug rules
 
 - `utm_campaign`: `{event_slug}_{DD_MM_YYYY}_live`.
-- `utm_content`: the stage value from the stage table in SKILL.md, lowercased, then `-{sequence}`. Examples: `confirmation-1`, `pre-event-2`, `reminder-7d-1`, `reminder-2h-2`, `post-event-attendee-1`. No `email` word, no spaces, underscores become hyphens (`pre_event` → `pre-event`, `last_min` → `last-min`, `KBYG` → `kbyg`). `email_type` keeps its stored form (`reminder-7D`); only `utm_content` is lowercased. This is the one rule for both create and edit.
+- `utm_content`: the stage value from the stage table in edit-mode.md, lowercased, then `-{sequence}`. Examples: `confirmation-1`, `pre-event-2`, `reminder-7d-1`, `reminder-2h-2`, `post-event-attendee-1`. No `email` word, no spaces, underscores become hyphens (`pre_event` → `pre-event`, `last_min` → `last-min`, `KBYG` → `kbyg`). `email_type` keeps its stored form (`reminder-7D`); only `utm_content` is lowercased. This is the one rule for both create and edit.
 - `event_slug` (`metadata_event_slug`): take it from the existing `utm_campaign` (the part before `_DD_MM_YYYY_live`); otherwise build it with the hyphen rule above (letters only, spaces become `-`, lowercase); if neither works, ask.
 - **CTA URL (`email_cta_url`):** every email carries one, on both paths: confirmation, waitlist, reminders (days and hours), event cancellation, event postponement, know before you go, last-minute change, pre-event and post-event (registrants and attendees). Choose it in this order and stop at the first that applies:
   1. **Content:** the CTA URL already in the email's content (automation-platform tokens, the brief, or content the requester pasted). Keep it exactly as is.
@@ -204,7 +204,7 @@ The syntax files place a When and a Where line in the body. Build them from the 
 - **When:** the start date and time only, in the event's own timezone, formatted `{Weekday}, {Month} {D}, {YYYY} at {h:mm} {AM/PM} {TZ}`, for example `Friday, May 15, 2026 at 9:00 AM PT`. Use the short timezone the requester would recognise (for example `PT`, `ET`, `GMT`, `IST`). No end time, and no conversion to another timezone.
 - **Where:** the event location as given. Use `Virtual` when the location is blank, a URL, or online wording.
 - `email_event_datetime` uses the same text as the When line.
-- Keep the labels `When` and `Where` in the email's language; translate them only when the email's language changes ("Language" in SKILL.md).
+- Keep the labels `When` and `Where` in the email's language; translate them only when the email's language changes ("Language" in edit-mode.md).
 
 ## Restriction fields
 

@@ -14,7 +14,7 @@ This file is the deterministic operational reference for Tactic Email Composer. 
 - Post-event registrant and post-event attendee email launch dates: use the same next possible working day after `event_end_date`, skipping Saturday and Sunday.
 - Do not infer regional holidays.
 - Calculate and record each email's due-date basis before assigning final sequence values or generating copy.
-- These rules set tentative dates; they never block the workflow. When a rule cannot be met cleanly (past dates, dates after the event, end before start, ambiguous formats), follow `SKILL.md` rule B: use the closest workable date, keep the email, and continue. Reminder and promotional emails on the same day are fine.
+- These rules set tentative dates; they never block the workflow. When a rule cannot be met cleanly (past dates, dates after the event, end before start, ambiguous formats), follow `create-mode.md` rule B: use the closest workable date, keep the email, and continue. Reminder and promotional emails on the same day are fine.
 
 ## Inclusion rules
 

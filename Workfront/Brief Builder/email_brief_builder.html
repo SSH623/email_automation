@@ -39,8 +39,8 @@
      returns `tactic_details`, `email_brief_schema` (options per language),
      `task_list`, `brief_tabs` and `response_data`. `process_flag: false` means no
      brief exists for that ID and shows a terminal "not found" message. A
-     `number_of_email` (in `tactic_details`) that is zero or empty shows a terminal
-     "not eligible" message.
+     `number_of_email` (in `tactic_details`) that is zero or empty, with no email
+     task in `task_list` either, shows a terminal "not eligible" message.
   3. (No polling: the brief is read from storage, not generated on this call.)
   4. A successful response goes through `applyWorkatoPayload()`, which merges tactic
      facts and AI-generated copy suggestions into the DOM (via the script-1 globals
@@ -1541,7 +1541,7 @@
  // file-top comment for the full request sequence (get_email_brief → apply).
  import { App } from 'https://cdn.jsdelivr.net/npm/@modelcontextprotocol/ext-apps@1.3.1/dist/src/app-with-deps.js';
 
- const app = new App({ name: 'Email Brief Builder', version: '2.0.0' });
+ const app = new App({ name: 'Email Brief Builder', version: '2.1.0' });
  window.app = app;
  const ENHANCE_TOOL_NAME = 'Email_Utility';
  const ENHANCE_TOOL_PROCESS = 'enhance_with_ai';
@@ -1562,13 +1562,47 @@
  window.__workatoToolState = { partnerIncluded: '', partnerName: '', ctaUrl: '' };
  window.__workatoBriefExtras = {};
 
- // Reads the tactic's number of emails from get_email_brief's `number_of_email` (in tactic_details,
- // with the top level as a fallback). Returns 0 when it's missing, empty or not a number.
+ // The first email_brief_schema entry, which holds the brief's own tactic_details (with number_of_email),
+ // task_list and brief_tabs. {} when the response has none.
+ function briefSchemaEntry(data) {
+ const schema = data?.email_brief_schema;
+ const entry = Array.isArray(schema) ? schema[0] : schema;
+ return entry && typeof entry === 'object' ? entry : {};
+ }
+
+ // The tactic facts: email_brief_schema[0].tactic_details[0] merged with the top-level tactic_details[0].
+ // A non-empty top-level value wins; the schema copy fills the gaps (number_of_email is only there).
+ function tacticDetailsFrom(data) {
+ const schemaFacts = (Array.isArray(briefSchemaEntry(data).tactic_details) && briefSchemaEntry(data).tactic_details[0]) || {};
+ const topFacts = (Array.isArray(data?.tactic_details) && data.tactic_details[0]) || {};
+ const merged = { ...schemaFacts };
+ Object.entries(topFacts).forEach(([key, value]) => {
+ if (hasValue(value) || !hasValue(merged[key])) merged[key] = value;
+ });
+ return merged;
+ }
+
+ // Reads the tactic's number of emails from get_email_brief's `number_of_email`: in
+ // email_brief_schema[0].tactic_details[0] (where the schema puts it), then the top-level tactic_details[0],
+ // then the top level. Returns 0 when it's missing, empty or not a number.
+ // Also accepts the plural spelling number_of_emails.
  function numberOfEmails(data) {
- const tacticFacts = (Array.isArray(data?.tactic_details) && data.tactic_details[0]) || {};
- const raw = hasValue(tacticFacts.number_of_email) ? tacticFacts.number_of_email : data?.number_of_email;
+ const tacticFacts = tacticDetailsFrom(data);
+ const raw = [tacticFacts.number_of_email, tacticFacts.number_of_emails, data?.number_of_email, data?.number_of_emails].find(hasValue);
  const count = Number(String(raw ?? '').trim());
  return Number.isFinite(count) && count > 0 ? count : 0;
+ }
+
+ // How many email tasks get_email_brief returned in task_list (top level or in email_brief_schema[0]).
+ // task_list is either groups holding an email_tasks array, or the tasks themselves.
+ function emailTaskCount(data) {
+ const list = Array.isArray(data?.task_list) ? data.task_list : briefSchemaEntry(data).task_list;
+ if (!Array.isArray(list)) return 0;
+ return list.reduce((total, group) => {
+ if (!group || typeof group !== 'object') return total;
+ if (Array.isArray(group.email_tasks)) return total + group.email_tasks.filter(Boolean).length;
+ return total + (hasValue(group.task_id) ? 1 : 0);
+ }, 0);
  }
 
  // --- Workato response parsing --- (every app.callServerTool() result passes through
@@ -1636,7 +1670,8 @@
  // tool call that launched this app. Ignore failed results and any result without brief content.
  if (data.process_flag === false) return false;
  if (!Array.isArray(data.tactic_details) && !data.languages && !data.email_brief_schema) return false;
- const tacticFacts = (Array.isArray(data.tactic_details) && data.tactic_details[0]) || {};
+ const tacticFacts = tacticDetailsFrom(data);
+ const schemaEntry = briefSchemaEntry(data);
  const currentState = window.__workatoToolState || {};
  const currentTitle = document.getElementById('tactic-title').textContent;
  const currentEventLink = document.getElementById('cta-url').value;
@@ -1648,26 +1683,27 @@
  : hasValue(tacticFacts.title)
  ? String(tacticFacts.title).trim()
  : (currentTitle !== 'Waiting for tactic details…' ? currentTitle : 'Untitled tactic');
- const partnerMetadataPresent = ['tactic_partner_type', 'tactic_co_marketing_partner', 'secondary_co_marketing_partner', 'co_marketing_partner_exists', 'secondary_co_marketing_partner_exists'].some((key) => Object.prototype.hasOwnProperty.call(tacticFacts, key));
- const mainPartner = tacticFacts.tactic_co_marketing_partner || '';
- const secondaryPartner = tacticFacts.secondary_co_marketing_partner || '';
- const partnerName = partnerMetadataPresent
- ? [mainPartner, secondaryPartner].map((value) => String(value || '').trim()).filter(Boolean).filter((value, index, values) => values.indexOf(value) === index).join(' / ')
- : (currentState.partnerName || '');
+ // Only the primary partner (tactic_co_marketing_partner) is used; the secondary partner fields are ignored.
+ const partnerMetadataPresent = ['tactic_partner_type', 'tactic_co_marketing_partner', 'co_marketing_partner_exists'].some((key) => Object.prototype.hasOwnProperty.call(tacticFacts, key));
+ const mainPartner = String(tacticFacts.tactic_co_marketing_partner || '').trim();
+ const partnerName = partnerMetadataPresent ? mainPartner : (currentState.partnerName || '');
  const partnerExists = partnerMetadataPresent
- ? hasValue(tacticFacts.tactic_partner_type) || hasValue(mainPartner) || hasValue(secondaryPartner) || isTrue(tacticFacts.co_marketing_partner_exists) || isTrue(tacticFacts.secondary_co_marketing_partner_exists)
+ ? hasValue(tacticFacts.tactic_partner_type) || hasValue(mainPartner) || isTrue(tacticFacts.co_marketing_partner_exists)
  : currentState.partnerIncluded === 'yes';
  const eventLink = hasValue(tacticFacts.event_link)
  ? String(tacticFacts.event_link).trim()
  : hasValue(tacticFacts.tactic_event_link)
  ? String(tacticFacts.tactic_event_link).trim()
  : (currentState.ctaUrl || currentEventLink);
+ // The secondary partner is never shown or sent on to the email composer.
+ delete tacticFacts.secondary_co_marketing_partner;
+ delete tacticFacts.secondary_co_marketing_partner_exists;
  window.__workatoToolPayload = tacticFacts;
  window.__workatoToolState = { partnerIncluded: partnerExists ? 'yes' : 'no', partnerName, ctaUrl: eventLink };
  window.__workatoBriefExtras = {
- number_of_email: hasValue(data.number_of_email) ? data.number_of_email : '',
- task_list: Array.isArray(data.task_list) ? data.task_list : [],
- brief_tabs: Array.isArray(data.brief_tabs) ? data.brief_tabs : [],
+ number_of_email: hasValue(tacticFacts.number_of_email) ? tacticFacts.number_of_email : (hasValue(data.number_of_email) ? data.number_of_email : ''),
+ task_list: Array.isArray(data.task_list) ? data.task_list : (Array.isArray(schemaEntry.task_list) ? schemaEntry.task_list : []),
+ brief_tabs: Array.isArray(data.brief_tabs) ? data.brief_tabs : (Array.isArray(schemaEntry.brief_tabs) ? schemaEntry.brief_tabs : []),
  response_data: Array.isArray(data.response_data) ? data.response_data : []
  };
  const hasValidPrefill = isPrefillResponse(data);
@@ -1713,7 +1749,9 @@
  showUnsupportedTactic(UNSUPPORTED_MESSAGES.notFound.title, UNSUPPORTED_MESSAGES.notFound.copy);
  return;
  }
- if (numberOfEmails(data) === 0) {
+ // Not eligible only when there is no email count AND no email task at all.
+ console.log('[Email Brief Builder] number_of_email:', numberOfEmails(data), 'email tasks in task_list:', emailTaskCount(data));
+ if (numberOfEmails(data) === 0 && emailTaskCount(data) === 0) {
  showUnsupportedTactic(UNSUPPORTED_MESSAGES.notEligible.title, UNSUPPORTED_MESSAGES.notEligible.copy);
  return;
  }

@@ -5,9 +5,9 @@ description: "Runs every MongoDB tactic email request end to end: build an email
 
 # Tactic Email Studio
 
-Version 1.0 (changelog: the repository README, "tactic-email-studio skill Changelog").
+Version 1.1 (changelog: the repository README, "tactic-email-studio skill Changelog").
 
-Requesters say what they want; this file finds the tactic and the emails, then sends each email to the skill `tactic-email-create` or `tactic-email-edit`. Names follow `references/shared/glossary.md` (it wins on any conflict, then this file).
+Requesters say what they want; this file finds the tactic and the emails, then sends each email to create mode (`create/create-mode.md`) or edit mode (`edit/edit-mode.md`). Names follow `references/shared/glossary.md` (it wins on any conflict, then this file).
 
 ## Chat output
 
@@ -32,17 +32,17 @@ A Workfront tactic link, a Workfront task link, a Google Doc brief, pasted email
 
 1. **Tactic.** Resolve it (above). Only the brief lookup may run before validation.
 2. **Validate.** `Email_Utility` `test_validity` with `tactic_id`. `process_flag: true` → continue silently. `false` → stop with the plain-language `msg`. Nothing else runs before this passes.
-3. **Details.** `Email_Utility` `get_tactic_details` with `tactic_id`, once. Keep the whole response (shape: `references/tools/schemas/email_utility.get_tactic_details.json`). `tactic_link` in it can be empty: keep the requester's link. Check the tactic program ID (`[edit]/SKILL.md`, "Check tactic program ID"). Then say `Found it: <tactic name>.`
+3. **Details.** `Email_Utility` `get_tactic_details` with `tactic_id`, once. Keep the whole response (shape: `references/tools/schemas/email_utility.get_tactic_details.json`). `tactic_link` in it can be empty: keep the requester's link. Check the tactic program ID (`[edit]/edit-mode.md`, "Check tactic program ID"). Then say `Found it: <tactic name>.`
 4. **Scope and types.** Decide `scope` and each email's `email_type` (`references/shared/modes-and-scope.md`).
 5. **Repository.** `email_repository` `read_email_program` with `tactic_id`, once, reused. Skip it when the request is only confirmation or waitlist.
 6. **Mode per email, from data** (`references/shared/modes-and-scope.md`): has an `email_program_id` or saved content → edit. Brief content only → edit (load as is). Nothing → create. Confirmation and waitlist are always edit.
-7. **Hand off.** Invoke the skill with the Skill tool and follow it.
-   - Any create email → skill `tactic-email-create`.
-   - Any edit email → skill `tactic-email-edit`.
-   - Mixed set → invoke both. Each email follows its own skill; one Email Studio load (`references/shared/email-studio-load.md`).
-   - Confirmation and waitlist → skill `tactic-email-edit`, file `[edit]/confirmation-waitlist-path.md`. Only when the requester names them ("create all emails" does not include them). Each is loaded alone after the main load, confirmation first.
+7. **Hand off.** Read the mode file and follow it.
+   - Any create email → `[create]/create-mode.md`.
+   - Any edit email → `[edit]/edit-mode.md`.
+   - Mixed set → read both. Each email follows its own mode file; one Email Studio load (`references/shared/email-studio-load.md`).
+   - Confirmation and waitlist → `[edit]/edit-mode.md`, then `[edit]/confirmation-waitlist-path.md`. Only when the requester names them ("create all emails" does not include them). Each is loaded alone after the main load, confirmation first.
 
-**Paths in the three skills.** This skill holds every shared file. `[studio]` is the base directory of this skill (`tactic-email-studio`), `[create]` the base directory of `tactic-email-create`, `[edit]` the base directory of `tactic-email-edit`. Each base directory is shown when its skill loads. Paths without a prefix are inside the current skill.
+**Paths.** Everything is in this one skill. `[studio]` is this skill's base directory (where this `SKILL.md` is), `[create]` its `create/` folder and `[edit]` its `edit/` folder. In this file and in `references/`, paths without a prefix start at the base directory; in `create/` and `edit/` they start at that folder.
 
 ## Rules that hold everywhere
 
@@ -54,8 +54,8 @@ A Workfront tactic link, a Workfront task link, a Google Doc brief, pasted email
 
 ## Folder map
 
-| Skill | Holds |
+| Folder | Holds |
 |---|---|
-| `tactic-email-studio` (this one) | `SKILL.md` (router), `references/shared/` (glossary, modes-and-scope, tasks, email-studio-load, stage-messages), `references/content/` (copywriter files, token layouts, reminder template, syntax files, calendar links), `references/tools/` (tool notes, `schemas/`), `scripts/` |
-| `tactic-email-create` | `SKILL.md` (entry), `campaign-operations.md`, `output-contract.md`, `input-schema.json` |
-| `tactic-email-edit` | `SKILL.md` (entry), `standard-email-path.md`, `confirmation-waitlist-path.md`, `email-matching-rules.md`, `editor-parameters.md`, `failure-handling.md` |
+| Base directory (`[studio]`) | `SKILL.md` (router), `references/shared/` (glossary, modes-and-scope, tasks, email-studio-load, stage-messages), `references/content/` (copywriter files, token layouts, reminder template, syntax files, calendar links), `references/tools/` (tool notes, `schemas/`), `scripts/` |
+| `create/` (`[create]`) | `create-mode.md` (entry), `campaign-operations.md`, `output-contract.md`, `input-schema.json` |
+| `edit/` (`[edit]`) | `edit-mode.md` (entry), `standard-email-path.md`, `confirmation-waitlist-path.md`, `email-matching-rules.md`, `editor-parameters.md`, `failure-handling.md` |

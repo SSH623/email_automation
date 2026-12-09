@@ -15,7 +15,7 @@ These adjustments apply on top of the copied instructions below. Where the two d
     - Timezone: the event time zone.
     - Location: the event location, or "Virtual" for a virtual event with no location.
     - Description: one short line, plus `event_link` when present.
-- Ask for missing inputs in one short, plain message ([create]/SKILL.md rule A and step 3a). Don't guess times, durations, or time zones.
+- Ask for missing inputs in one short, plain message ([create]/create-mode.md rule A and step 3a). Don't guess times, durations, or time zones.
 - Ignore the copied "Output" section. Don't show the links, UTC times, snippet, or check-the-time reminder in chat. Keep the HTML snippet internal and place it, unchanged, at the end of `body_para_3` in each reminder email.
 - Keep the default intro "Add to calendar:", because it matches the approved reminder layout.
 - Don't add UTM parameters to calendar links.

@@ -1,8 +1,16 @@
 # Email Automation
 
-Email Automation is one project made of four Workato MCP apps. Together they cover the email campaign workflow, from picking a tactic to building and approving its emails. Tactic Selection and Brief Builder are **v1**, Email Studio is **v2.4**, and the Email Revision App is **v1.7** in Production. The new Workfront versions, all Sandbox only and in progress under `Workfront/`, are **Email_Studio v3.2** (Email Studio and the Email Revision App merged into one app), **Brief Builder v2.0** and the **`tactic-email-studio` skill v1.0**.
+Email Automation is one project made of four Workato MCP apps. Together they cover the email campaign workflow, from picking a tactic to building and approving its emails. Tactic Selection and Brief Builder are **v1**, Email Studio is **v2.4**, and the Email Revision App is **v1.7** in Production. The new Workfront versions, all Sandbox only and in progress under `Workfront/`, are **Email_Studio v3.3** (Email Studio and the Email Revision App merged into one app), **Brief Builder v2.1** and the **`tactic-email-studio` skill v1.1**.
 
-## Latest changes (2026-12-08)
+## Latest changes (2026-12-09)
+
+| What | Version | In short |
+| --- | --- | --- |
+| **Email_Studio (Workfront)** | v3.3 | `Email_Release`: confirmation and waitlist send only `event_program[]`; reminder-family emails use `build_reminder_email` / `approve_reminder_email`; values sent as strings except three boolean flags. `Email_Repository` calls send `event_program: []`. Every save refreshes the emails. HTML entities decoded on load, blank lines kept, no extra gap between fields. Version picker always shown; Send date in the approval dialog. Build still times out in Claude after about 60 seconds (recipe change needed). |
+| **Brief Builder (Workfront)** | v2.1 | Not eligible only when `number_of_email` is zero or empty and `task_list` has no email task. `number_of_email`, `task_list` and `brief_tabs` are also read from `email_brief_schema[0]`. Only the primary partner is used. |
+| **`tactic-email-studio` skill** | v1.1 | One skill to upload (`create/` and `edit/` are mode files), with a build script for the upload zip. |
+
+### 2026-12-08
 
 | What | Version | In short |
 | --- | --- | --- |
@@ -89,11 +97,11 @@ If an app loads from a new domain, add it to this table and to the app's allowed
 | App | Version | Notes |
 | --- | --- | --- |
 | Tactic Selection | v1 | Initial release. Production and Sandbox are identical. |
-| Brief Builder (Workfront) | v2.0 | Sandbox only, in progress, in `Workfront/Brief Builder/`. Loads the brief with `Email_Utility` `get_email_brief` by `tactic_id`; eligibility from `number_of_email`; Enhance with AI through `Email_Utility`. The `App` version in the file is `2.0.0`. See the changelog below. |
+| Brief Builder (Workfront) | v2.1 | Sandbox only, in progress, in `Workfront/Brief Builder/`. Loads the brief with `Email_Utility` `get_email_brief` by `tactic_id`; eligibility from `number_of_email` or the email tasks in `task_list`; Enhance with AI through `Email_Utility`. The `App` version in the file is `2.1.0`. See the changelog below. |
 | Brief Builder | v1 | Initial release. Sandbox adds help text for the event fields (time zone, start time, end time, location, title) that Production does not have yet. |
 | Email Studio | v2.4 (Production), v2.5 (Sandbox) | v2.5, Sandbox only: double spaces, blank lines and bullets are kept in body paragraphs. v2.4: full-screen mode: an Expand button opens the app full screen in Claude, with settings on the left and Template and layout above the preview on the right. The compact chat view is unchanged. Production and Sandbox are identical. See the changelog below. |
-| Email_Studio (merge) | v3.2 | Sandbox only, in progress. Started from Email Studio v2.4. Loads from `Email_Repository` and the skill's payload (v3.2). The `App` version in the file is `3.2.0`. Adds Enhance with AI, mandatory CTA URL UTMs and a read-only task link; removes Push All to Brief and task picking. Saves to `Email_Repository` (`stage`), releases through `Email_Release`, and activates confirmation and waitlist autoresponders instead of scheduling them. See the changelog below. |
-| `tactic-email-studio` skill | v1.0 | In `Workfront/tactic-email-studio/`. First versioned release; the version is also at the top of `SKILL.md`. See the changelog below. |
+| Email_Studio (merge) | v3.3 | Sandbox only, in progress. Started from Email Studio v2.4. Loads from `Email_Repository` and the skill's payload (v3.2); `Email_Release` payload fixes, reminder process names and refresh after every save (v3.3). The `App` version in the file is `3.3.0`. Adds Enhance with AI, mandatory CTA URL UTMs and a read-only task link; removes Push All to Brief and task picking. Saves to `Email_Repository` (`stage`), releases through `Email_Release`, and activates confirmation and waitlist autoresponders instead of scheduling them. See the changelog below. |
+| `tactic-email-studio` skill | v1.1 | In `Workfront/tactic-email-studio/`. v1.1: one skill again (`create/` and `edit/` are mode files, not skills), with a build script for the upload zip. First versioned release; the version is also at the top of `SKILL.md`. See the changelog below. |
 | Email Revision App | v1.7 (Production), v1.8 (Sandbox) | v1.8, Sandbox only: double spaces and blank lines are kept in body paragraphs. v1.7: full-screen mode, the same as Email Studio v2.4. Loads one email for revision, with Enhance with AI on body paragraphs. Long or HTML tool errors are replaced by a short message. Saves through `Email_Brief_Schema` "Save_Revision". Single-email push only, and the CTA URL keeps its UTM parameters. Audience-secured or scheduled emails keep their received send date and banner, build against their own Marketo program, and pre-event/post-event ones also keep their template and layout. Production and Sandbox are identical. See the changelog below. |
 
 When Sandbox changes are promoted to Production, bump the version here and add an entry to the app's changelog. The Workfront apps and the skill also bump their version once per push, with one changelog entry per push (commits between two pushes share it), and keep the version written in the file in step (`new App({ version })` in the apps, the line under the title in `SKILL.md`). Production keeps a single file; earlier versions live in the git history. Put the release date under each changelog entry.
@@ -101,6 +109,36 @@ When Sandbox changes are promoted to Production, bump the version here and add a
 ## Email_Studio (merge) Changelog
 
 Sandbox is `Workfront/Email Studio/Email_Studio_Sandbox.html`, started as a copy of Email Studio v2.4 and merged with the Email Revision App. The `tactic-email-studio` skill in `Workfront/tactic-email-studio/` is the source of truth; the content preview must keep matching the Marketo email template and is not changed. Each push adds the next version here; commits between two pushes belong to the same version.
+
+### v3.3
+
+Committed 2026-12-09. Sandbox only. `App` version in the file: `3.3.0`.
+
+**`Email_Release` calls**
+- Confirmation and waitlist emails send only `event_program[]`, never `email_programs[]`; every other email sends only `email_programs[]`.
+- Each `event_program` item carries `tactic_link`. Its `event_program_id` comes from the tactic details, then the newest saved event email, then the email's own row.
+- Reminder-family emails (reminders, cancellation, postponement, last minute, know before you go) build with `build_reminder_email` and approve with `approve_reminder_email`.
+- Every value is sent as a string (numbers as text, `null` as `""`), except `audience_secured`, `email_scheduled` and `is_recipient_time_zone`, which are booleans.
+- A failed call logs the full request and result JSON to the console.
+
+**`Email_Repository` calls and refresh**
+- Every save and `read_email_program` call sends `event_program: []`, which the input schema requires.
+- Every successful save, including the `briefed`, `build` and `approved` stage saves, pulls the latest emails ("Saved. All emails refreshed."). An email with unsaved edits, a save in progress or a banner upload keeps what is on screen. A refresh asked for during another one runs once more when it ends.
+
+**Content on load**
+- HTML character references (`&#12372;`, `&#x3053;`, `&amp;`, `&nbsp;`, up to three layers of encoding) are decoded into characters in plain-text fields, body paragraph text and AI rewrites. Body paragraphs are decoded as text nodes only, so an encoded `&lt;` never becomes a tag.
+- A `<br>` between blocks becomes `<p><br></p>`, the editor's blank line, so preview and editor match.
+- Blank lines at the start and end of a field are removed: the gap between fields comes from the template.
+
+**Screen**
+- "Saved draft" is now **Version** and is always shown. With one version it reads "Current version (no other versions yet)" and is disabled.
+- Confirmation and waitlist emails hide Send date (Reply-to and From name share the row) and are never blocked by it.
+- The approval dialog has a Send date field, the same value as Send date in Email settings. Approve is blocked until it is valid, and focus moves to it.
+- Reminder-family emails no longer read the brief tabs: `brief_tab` is sent empty on Build and Approve, and the tabs are fetched only when a pre-event or post-event email is loaded. The "brief is ready" message ignores reminder-family emails.
+
+**Tool call timeout**
+- Every `callServerTool` call waits up to 5 minutes (`timeout`, `resetTimeoutOnProgress`); a call can pass its own options.
+- Known issue: this does not cover Claude's own limit of about 60 seconds on the tool call. A build that takes longer (about 1 min 8 sec today) shows error -32001 in the app, though the recipe usually finishes, and the `build` stage is not saved. The fix is in the `Email_Release` recipe: reply at once, build asynchronously, and save `stage: build` itself.
 
 ### v3.2
 
@@ -206,6 +244,15 @@ Committed 2026-12-05. Sandbox only.
 
 The Workfront Brief Builder is `Workfront/Brief Builder/email_brief_builder.html`, Sandbox only. It started from Brief Builder v1 and keeps its screen exactly as it was; only where the data comes from changed. Each push adds the next version here.
 
+### v2.1
+
+Committed 2026-12-09. Sandbox only. `App` version in the file: `2.1.0`.
+
+- **Eligibility.** "Not eligible" only when `number_of_email` is zero or empty **and** `task_list` has no email task (groups with `email_tasks`, or tasks with a `task_id`).
+- **`number_of_email`** is read from `email_brief_schema[0].tactic_details[0]` first, then the top-level `tactic_details[0]`, then the top level; `number_of_emails` is accepted too.
+- **Tactic details** merge both copies: a non-empty top-level value wins, the schema copy fills the gaps. `task_list` and `brief_tabs` fall back to `email_brief_schema[0]`.
+- **Partner.** Only `tactic_co_marketing_partner` is used; the secondary partner fields are ignored and not passed to the composer.
+
 ### v2.0
 
 Committed 2026-12-08. Sandbox only. `App` version in the file: `2.0.0`.
@@ -232,6 +279,24 @@ Committed 2026-12-08. Sandbox only. `App` version in the file: `2.0.0`.
 ## tactic-email-studio skill Changelog
 
 The skill is in `Workfront/tactic-email-studio/` (moved from `Workfront/Email Studio/tactic-email-studio-full/`). It is the source of truth for the payloads the Workfront apps receive. The installed plugin copies in Claude are only updated when the plugin is republished from this folder. Each push adds the next version here.
+
+**Uploading it to Claude.** It is one skill: the only `SKILL.md` is at the top; `create/create-mode.md` and `edit/edit-mode.md` are files it reads. Build the zip with:
+
+```
+Workfront/build_tactic_email_studio_skill.sh
+```
+
+It writes `Workfront/dist/tactic-email-studio.zip` without macOS metadata (`__MACOSX/`, `.DS_Store`) and checks that it holds exactly one `SKILL.md`. Upload that file. `Workfront/dist/` and zips are not committed.
+
+### v1.1
+
+Committed 2026-12-09.
+
+**One skill again**
+- The upload failed with "Zip must contain exactly one SKILL.md file. Currently there are 3": `create/` and `edit/` were separate skills (`tactic-email-create`, `tactic-email-edit`) with their own `SKILL.md`.
+- They are now files of this skill: `create/SKILL.md` → `create/create-mode.md`, `edit/SKILL.md` → `edit/edit-mode.md`, without the skill front matter.
+- Step 7 "Hand off" in `SKILL.md` reads the mode file instead of invoking another skill. `[studio]`, `[create]` and `[edit]` are now this skill's base directory, `create/` and `edit/`; every reference to the two old `SKILL.md` files points to the mode files.
+- New `Workfront/build_tactic_email_studio_skill.sh` builds a clean upload zip.
 
 ### v1.0
 

@@ -112,7 +112,7 @@ Run for every email in scope, after identification, and after reading the tactic
 | The task has an `email_program_id` (the email is already built; no repository row is needed), or a repository row has one | **edit** | `Email_Utility` `get_email_program_content` with `email_program_id` |
 | A repository row exists without an `email_program_id` (saved but not pushed) | **edit** | The saved repository content, loaded as is. Never regenerate it |
 | Brief content for this email exists (a row in the brief tab, or pasted text), nothing in the repository or platform | **edit** (load existing content) | Ask once: `Load it from the brief?` (nothing is saved yet). On yes, map the loose text to the tokens for the email type and fill the gaps per the syntax rules. Don't run the composer. On no, plain create |
-| Nothing anywhere | **create** | Composed by the skill ([create]/SKILL.md), or written from the requester's details for the one-off types |
+| Nothing anywhere | **create** | Composed by the skill ([create]/create-mode.md), or written from the requester's details for the one-off types |
 
 - A task link that points at a task with an `email_program_id` is edit. A free task is create.
 - Whenever content is already there, load it. Never replace existing content with newly composed copy unless the requester asks for new copy.

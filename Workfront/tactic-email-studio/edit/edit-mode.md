@@ -1,9 +1,4 @@
----
-name: tactic-email-edit
-description: "Opens and changes MongoDB tactic emails that already exist (confirmation, waitlist, reminder, postponement, cancellation, know before you go, last minute, pre-event, post-event) and loads them into Email Studio. Used after the tactic-email-studio skill has found the tactic and decided the mode. Start with tactic-email-studio, not this skill."
----
-
-> Paths: `[studio]` is the base directory of the `tactic-email-studio` skill, which already ran (its steps 1 to 7). `[create]` and `[edit]` are the base directories of `tactic-email-create` and `tactic-email-edit`. Paths without a prefix are in this skill.
+> Paths: this file is part of the `tactic-email-studio` skill and is read after its `SKILL.md` ran steps 1 to 7. `[studio]` is the skill's base directory (where `SKILL.md` is), `[create]` its `create/` folder and `[edit]` its `edit/` folder. Paths without a prefix are in this file's folder (`edit/`).
 
 # Edit mode
 
@@ -12,7 +7,7 @@ description: "Opens and changes MongoDB tactic emails that already exist (confir
 
 ## Purpose
 
-Revise one existing email asset (from the automation platform, the saved repository content, or the tactic's brief) and open it in Email Studio / the revision editor. A whole-set request opens each existing email in its own mode through the same load ([studio]/references/shared/email-studio-load.md); the paths below describe one email. Confirmation and waitlist emails always exist in the tactic's program with default text, so a request to create one is a revision here. Creating any other email from scratch is the job of Create mode ([create]/SKILL.md).
+Revise one existing email asset (from the automation platform, the saved repository content, or the tactic's brief) and open it in Email Studio / the revision editor. A whole-set request opens each existing email in its own mode through the same load ([studio]/references/shared/email-studio-load.md); the paths below describe one email. Confirmation and waitlist emails always exist in the tactic's program with default text, so a request to create one is a revision here. Creating any other email from scratch is the job of Create mode ([create]/create-mode.md).
 
 ## Identify the email family and route
 
@@ -21,9 +16,9 @@ Identify the email family from the user's request and, once retrieved, from the 
 - If the email is confirmation or waitlist, read confirmation-waitlist-path.md and follow it, whatever verb the requester uses (create, set up, write, edit, update).
 - Otherwise, read standard-email-path.md and follow it.
 - If the wording leaves the route unclear, check "Trigger sentences" below.
-- **Existing email or new one?** Data decides, not wording ([studio]/references/shared/modes-and-scope.md). The only question allowed is the repeatable-email question: `There's already a <type> email. Edit it, or create another?` Options: `Edit it`, `Create another`. `Create another` switches that email to Create mode ([create]/SKILL.md and [studio]/references/shared/tasks.md). If the content is already in the brief, stay in this skill.
+- **Existing email or new one?** Data decides, not wording ([studio]/references/shared/modes-and-scope.md). The only question allowed is the repeatable-email question: `There's already a <type> email. Edit it, or create another?` Options: `Edit it`, `Create another`. `Create another` switches that email to Create mode ([create]/create-mode.md and [studio]/references/shared/tasks.md). If the content is already in the brief, stay in this skill.
 
-On the standard path, if no email of the requested type exists anywhere (repository, automation platform or brief), switch to create for it ("No email of the requested type exists" in failure-handling.md). If the brief is in context, a tab is confirmed, and that tab has no email, follow "Selected tab has no email" in failure-handling.md: when no automation-platform email exists either, switch to Create mode ([create]/SKILL.md). Confirmation and waitlist emails never go to Create mode.
+On the standard path, if no email of the requested type exists anywhere (repository, automation platform or brief), switch to create for it ("No email of the requested type exists" in failure-handling.md). If the brief is in context, a tab is confirmed, and that tab has no email, follow "Selected tab has no email" in failure-handling.md: when no automation-platform email exists either, switch to Create mode ([create]/create-mode.md). Confirmation and waitlist emails never go to Create mode.
 
 ### Trigger sentences
 

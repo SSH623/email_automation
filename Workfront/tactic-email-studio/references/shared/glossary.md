@@ -22,8 +22,8 @@ Every object has a link and an ID. The skill uses only the fields marked "used";
 
 | Term | Meaning |
 |---|---|
-| Create | An email that exists nowhere yet (no email program, no repository content, no brief content): composed or written, then loaded. Steps: [create]/SKILL.md. |
-| Edit | An email that already exists (email program, saved repository content, or brief content). Loaded with its content as is. Two kinds: edit confirmation and waitlist, and edit standard (every other email). Steps: [edit]/SKILL.md. |
+| Create | An email that exists nowhere yet (no email program, no repository content, no brief content): composed or written, then loaded. Steps: [create]/create-mode.md. |
+| Edit | An email that already exists (email program, saved repository content, or brief content). Loaded with its content as is. Two kinds: edit confirmation and waitlist, and edit standard (every other email). Steps: [edit]/edit-mode.md. |
 | Scope | `all` (the whole set of emails) or `single` (one email). Set from intent. A task link or a named email is `single`; a tactic link, a brief build or unclear intent is `all`. |
 
 Requesters can phrase things any way they like. Inside the skill the **mode is set per email from data**, never from the verb, and the **scope from intent** (references/shared/modes-and-scope.md).

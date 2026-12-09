@@ -6,7 +6,7 @@ How the waitlist email's tokens are laid out. Used in Step 5 of [edit]/confirmat
 - fill a token that is blank or entirely a placeholder;
 - place drafted content from the requester (brief, another document or chat) into the right token.
 
-Never rewrite a value that is real content. Write generated text in the email's language ("Language" in [edit]/SKILL.md). Event date, time and When/Where formats are in "When and Where lines" in [edit]/editor-parameters.md.
+Never rewrite a value that is real content. Write generated text in the email's language ("Language" in [edit]/edit-mode.md). Event date, time and When/Where formats are in "When and Where lines" in [edit]/editor-parameters.md.
 
 ## Tokens
 

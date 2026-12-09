@@ -6,7 +6,7 @@ Every stop that needs Marketing Operations uses one copy-paste message. It tells
 
 - Use it for every stop that is an error or a block: a tool fails, data is missing or unusable, access can't be verified, or a required tool is unavailable.
 - Don't use it when the requester chooses to stop (for example declines task creation, declines to share the brief, or asks to stop). Say only `Okay, I've stopped here. Nothing was changed.` and stop.
-- Don't use it for the hand-off to Create mode ([create]/SKILL.md) ("Selected tab has no email" in [edit]/failure-handling.md). That is a hand-off, not a block.
+- Don't use it for the hand-off to Create mode ([create]/create-mode.md) ("Selected tab has no email" in [edit]/failure-handling.md). That is a hand-off, not a block.
 - It replaces the old "flag this on the email task and tag the assignee" wording everywhere, including pop-ups. There is no task-flag option.
 
 ## Message format
@@ -46,7 +46,7 @@ Whenever any tool returns `process_flag: false`, an error code, or an error mess
 | CW-01 | Find the tactic | A brief link was given and no tactic could be resolved from it or from the Tactic Selection App | `The brief isn't linked to a tactic, so the tactic couldn't be found.` |
 | CW-02 | Load the <confirmation/waitlist> email | `Tactic Marketo Program is missing email tokens.` | `The <confirmation/waitlist> email couldn't be loaded for this tactic. Its program has no <confirmation/waitlist> email content.` |
 | CW-02 | Load the <confirmation/waitlist> email | Any other failed lookup, a rejected process name, or a response with no content or event details | `The <confirmation/waitlist> email couldn't be loaded for this tactic.` |
-| CW-03 | Check the tactic program | The tactic program ID is missing ("Check tactic program ID" in [edit]/SKILL.md) | `This tactic has no automation-platform program yet, so the editor can't open. Marketing Operations needs to add the program.` |
+| CW-03 | Check the tactic program | The tactic program ID is missing ("Check tactic program ID" in [edit]/edit-mode.md) | `This tactic has no automation-platform program yet, so the editor can't open. Marketing Operations needs to add the program.` |
 | CW-04 | Read the drafted content | The tactic's brief or the shared document can't be opened or read | `The document with the drafted email content couldn't be opened or read.` |
 | CW-04 | Read the drafted content | The brief has no tabs, or no tab could be confirmed | `The brief's tabs couldn't be read, so the drafted content couldn't be found.` |
 | CW-04 | Read the drafted content | No content for the requested email was found, even in the document the requester shared | `No <confirmation/waitlist> content was found in the shared content.` |
@@ -64,7 +64,7 @@ Whenever any tool returns `process_flag: false`, an error code, or an error mess
 | ST-01 | Find the tactic | The brief given isn't a Google Doc (any path) | `The brief isn't a Google Doc. Please provide a Google Doc brief linked to a tactic.` |
 | ST-01 | Find the tactic | A Google Doc brief returned no tactic from `tactic_from_email_brief` (any path) | `This brief isn't linked to any tactic, so it can't be used. Please provide a brief document linked to a tactic.` |
 | ST-01 | Find the tactic | The brief doesn't belong to the resolved tactic, or the link is ambiguous | `The brief isn't linked to this tactic.` |
-| ST-02 | Check the tactic program | The tactic program ID is missing ("Check tactic program ID" in [edit]/SKILL.md) | `This tactic has no automation-platform program yet, so the editor can't open. Marketing Operations needs to add the program.` |
+| ST-02 | Check the tactic program | The tactic program ID is missing ("Check tactic program ID" in [edit]/edit-mode.md) | `This tactic has no automation-platform program yet, so the editor can't open. Marketing Operations needs to add the program.` |
 | ST-03 | Check brief access | Sharing can't be completed, access can't be verified, the permission tool is unavailable, or access is still denied after one retry | `The brief can't be read until mktg-requests@mongodb.com has access.` |
 | ST-04 | Select the brief tab | The brief has no tabs and the requester can't confirm the brief, or the brief search still fails after one retry | `The brief's tabs couldn't be read.` |
 | ST-05 | Match the email | No single email can be identified after matching and asking | `The email couldn't be matched to one email in the brief.` |

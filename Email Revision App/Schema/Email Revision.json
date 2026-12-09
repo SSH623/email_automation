@@ -1,0 +1,530 @@
+
+[
+  {
+    "label": "Email details",
+    "name": "email_details",
+    "type": "array",
+    "optional": false,
+    "hint": "Email details.",
+    "of": "object",
+    "properties": [
+      {
+        "name": "email_name",
+        "type": "string",
+        "optional": false,
+        "hint": "Name of the email",
+        "control_type": "text"
+      },
+      {
+        "control_type": "text",
+        "label": "Email stage",
+        "name": "email_stage",
+        "type": "string",
+        "optional": false,
+        "hint": "Stage, used to build utm_content as {stage}-{sequence}."
+      },
+      {
+        "control_type": "checkbox",
+        "label": "Email layout found",
+        "name": "email_layout_found",
+        "type": "boolean",
+        "optional": false,
+        "hint": "True only if the layout is confirmed from the brief. Allowed values: true, false."
+      },
+      {
+        "control_type": "checkbox",
+        "label": "Email template found",
+        "name": "email_template_found",
+        "type": "boolean",
+        "optional": false,
+        "hint": "True only if the template is confirmed from the brief. Allowed values: true, false."
+      },
+      {
+        "control_type": "text",
+        "label": "Email type",
+        "name": "email_type",
+        "type": "string",
+        "optional": false,
+        "hint": "Selects the template set. Allowed: pre_event, post_event_registrant, post_event_attendee, confirmation, reminder_7d, reminder_3d, reminder_1d. Unknown values fall back to pre-event."
+      },
+      {
+        "control_type": "text",
+        "label": "Email label",
+        "name": "email_label",
+        "type": "string",
+        "optional": false,
+        "hint": "Label shown above the title. For confirmation and reminder emails, auto-matches a task when the label appears in the task name. Also the default name for a task created with +."
+      },
+      {
+        "control_type": "number",
+        "label": "Email sequence",
+        "name": "email_sequence",
+        "type": "number",
+        "optional": false,
+        "hint": "Position in the email series; used to auto-match a task by 'email N'. Defaults to 1."
+      },
+      {
+        "control_type": "text",
+        "label": "Email template",
+        "name": "email_template",
+        "type": "string",
+        "optional": true,
+        "hint": "Initial template; must be valid for email_type. Pre-event: Promotional-Image Header, Promotional-Text Header, Promotional-Text-Header + CTA + Banner. Other types: Post-Event-Follow-Up, Operational-Update. Defaults to the first template for that type."
+      },
+      {
+        "control_type": "text",
+        "label": "Email layout",
+        "name": "email_layout",
+        "type": "string",
+        "optional": true,
+        "hint": "Initial layout. Allowed: Grey-Card-Layout, Grey-Simple-Layout, White-Card-Layout, White-Simple-Layout. Aliases gray-card, gray-simple, white-card, and white-simple are also accepted. Defaults to Grey-Card-Layout."
+      },
+      {
+        "control_type": "text",
+        "label": "Email due date",
+        "name": "email_due_date",
+        "type": "string",
+        "optional": true,
+        "hint": "Send date in YYYY-MM-DD format. Required to save and build. Earliest selectable date is 7 days from today."
+      },
+      {
+        "control_type": "text",
+        "label": "Email subject line 1",
+        "name": "email_subject_line_1",
+        "type": "string",
+        "optional": false,
+        "hint": "Subject line; 50-character guide."
+      },
+      {
+        "control_type": "text",
+        "label": "Email preheader text 1",
+        "name": "email_preheader_text_1",
+        "type": "string",
+        "optional": false,
+        "hint": "Preheader; 50-character guide."
+      },
+      {
+        "control_type": "text",
+        "label": "Email from name",
+        "name": "email_from_name",
+        "type": "string",
+        "optional": true,
+        "hint": "From name shown in Email settings."
+      },
+      {
+        "control_type": "email",
+        "label": "Email reply to email address",
+        "name": "email_reply_to_email_address",
+        "type": "string",
+        "optional": true,
+        "hint": "Reply-to email address shown in Email settings."
+      },
+      {
+        "control_type": "text",
+        "label": "Email recipient greeting",
+        "name": "email_recipient_greeting",
+        "type": "string",
+        "optional": true,
+        "hint": "Salutation, e.g. 'Hi there,'. If omitted, a leading Hi/Hello/Dear paragraph in email_body_para_1 is split off and used instead."
+      },
+      {
+        "control_type": "text",
+        "label": "Email body para 1",
+        "name": "email_body_para_1",
+        "type": "string",
+        "optional": false,
+        "hint": "Body paragraph 1; HTML allowed. A leading Hi/Hello/Dear paragraph may be treated as the greeting. When state is set, do not include the greeting here."
+      },
+      {
+        "control_type": "text",
+        "label": "Email body para 2",
+        "name": "email_body_para_2",
+        "type": "string",
+        "optional": false,
+        "hint": "Body paragraph 2; HTML allowed."
+      },
+      {
+        "control_type": "text",
+        "label": "Email body para 3",
+        "name": "email_body_para_3",
+        "type": "string",
+        "optional": false,
+        "hint": "Closing paragraph 3; HTML allowed."
+      },
+      {
+        "control_type": "text",
+        "label": "Email cta text",
+        "name": "email_cta_text",
+        "type": "string",
+        "optional": true,
+        "hint": "Call-to-action button text. Not used on Operational-Update."
+      },
+      {
+        "control_type": "url",
+        "label": "Email cta URL",
+        "name": "email_cta_url",
+        "type": "string",
+        "optional": true,
+        "hint": "HTTPS CTA link. Defaults to https://mongodb.com plus the UTM parameters. Not used on Operational-Update."
+      },
+      {
+        "control_type": "text",
+        "label": "Email eyebrow",
+        "name": "email_eyebrow",
+        "type": "string",
+        "optional": true,
+        "hint": "Eyebrow text. Cannot be blank for Promotional-Text Header, Promotional-Text-Header + CTA + Banner, and Post-Event-Follow-Up."
+      },
+      {
+        "control_type": "text",
+        "label": "Email event title",
+        "name": "email_event_title",
+        "type": "string",
+        "optional": true,
+        "hint": "Event title. Cannot be blank for Promotional-Text Header, Promotional-Text-Header + CTA + Banner, and Post-Event-Follow-Up."
+      },
+      {
+        "control_type": "text",
+        "label": "Email event datetime",
+        "name": "email_event_datetime",
+        "type": "string",
+        "optional": true,
+        "hint": "Event date and time as display text. Cannot be blank for Promotional-Text Header, Promotional-Text-Header + CTA + Banner, and Post-Event-Follow-Up."
+      },
+      {
+        "control_type": "text",
+        "label": "Email banner image",
+        "name": "email_banner_image",
+        "type": "string",
+        "optional": true,
+        "hint": "Banner image URL. Required on Promotional-Image Header, Promotional-Text-Header + CTA + Banner, and Post-Event-Follow-Up. A default image is shown if omitted."
+      },
+      {
+        "control_type": "text",
+        "label": "Email utm source",
+        "name": "email_utm_source",
+        "type": "string",
+        "optional": true,
+        "hint": "UTM source, appended to the default CTA URL."
+      },
+      {
+        "control_type": "text",
+        "label": "Email utm medium",
+        "name": "email_utm_medium",
+        "type": "string",
+        "optional": true,
+        "hint": "UTM medium."
+      },
+      {
+        "control_type": "text",
+        "label": "Email utm campaign",
+        "name": "email_utm_campaign",
+        "type": "string",
+        "optional": true,
+        "hint": "UTM campaign."
+      },
+      {
+        "control_type": "text",
+        "label": "Email utm content",
+        "name": "email_utm_content",
+        "type": "string",
+        "optional": true,
+        "hint": "UTM content."
+      },
+      {
+        "control_type": "text",
+        "label": "Email task ID",
+        "name": "email_task_id",
+        "type": "string",
+        "optional": true,
+        "hint": "Pre-assigned email task ID. If empty, a task is auto-assigned from tactic_tasks when one matches."
+      },
+      {
+        "control_type": "text",
+        "label": "Email task link",
+        "name": "email_task_link",
+        "type": "string",
+        "optional": true,
+        "hint": "Pre-assigned task link."
+      },
+      {
+        "control_type": "text",
+        "label": "Email task name",
+        "name": "email_task_name",
+        "type": "string",
+        "optional": true,
+        "hint": "Pre-assigned task name."
+      },
+      {
+        "control_type": "text",
+        "label": "Email state",
+        "name": "email_state",
+        "type": "string",
+        "optional": false,
+        "hint": "Previously saved email state. Allowed: draft, briefed, build, approved. When set, Build is available straight away; approved locks the email. Also reads selected subject/preheader and source banner URL."
+      },
+      {
+        "control_type": "text",
+        "label": "Metadata locale",
+        "name": "email_locale",
+        "type": "string",
+        "optional": false,
+        "hint": "Locale."
+      },
+      {
+        "control_type": "text",
+        "label": "Metadata language",
+        "name": "email_language",
+        "type": "string",
+        "optional": false,
+        "hint": "Email Language."
+      },
+      {
+        "control_type": "text",
+        "label": "Metadata event slug",
+        "name": "metadata_event_slug",
+        "type": "string",
+        "optional": true,
+        "hint": "Event slug, used in utm_campaign as {event_slug}_{DD_MM_YYYY}_live."
+      },
+      {
+        "control_type": "checkbox",
+        "label": "Restrictions audience secured",
+        "name": "restrictions_audience_secured",
+        "type": "boolean",
+        "optional": true,
+        "hint": "Audience is secured. Allowed values: true, false."
+      },
+      {
+        "control_type": "checkbox",
+        "label": "Restrictions send within 24 hours",
+        "name": "restrictions_send_within_24_hours",
+        "type": "boolean",
+        "optional": true,
+        "hint": "Send is 24 hours or less away. Allowed values: true, false."
+      },
+      {
+        "control_type": "checkbox",
+        "label": "Restrictions template locked",
+        "name": "restrictions_template_locked",
+        "type": "boolean",
+        "optional": true,
+        "hint": "Template locked. Allowed values: true, false."
+      },
+      {
+        "control_type": "checkbox",
+        "label": "Restrictions layout locked",
+        "name": "restrictions_layout_locked",
+        "type": "boolean",
+        "optional": true,
+        "hint": "Layout locked. Allowed values: true, false."
+      },
+      {
+        "control_type": "checkbox",
+        "label": "Restrictions copy editing allowed",
+        "name": "restrictions_copy_editing_allowed",
+        "type": "boolean",
+        "optional": true,
+        "hint": "Copy editing allowed. Allowed values: true, false."
+      },
+      {
+        "control_type": "checkbox",
+        "label": "Restrictions preserve send schedule",
+        "name": "restrictions_preserve_send_schedule",
+        "type": "boolean",
+        "optional": true,
+        "hint": "Always true. Allowed values: true, false."
+      },
+      {
+        "control_type": "checkbox",
+        "label": "Email schedule",
+        "name": "email_schedule",
+        "type": "boolean",
+        "optional": false,
+        "hint": "False skips the schedule guardrail, true activates it. Allowed values: true, false."
+      },
+      {
+        "control_type": "text",
+        "label": "Email schedule time",
+        "name": "email_schedule_time",
+        "type": "string",
+        "optional": true,
+        "hint": "Send time."
+      },
+      {
+        "control_type": "text",
+        "label": "Email schedule time zone",
+        "name": "email_schedule_time_zone",
+        "type": "string",
+        "optional": true,
+        "hint": "Send timezone."
+      },
+      {
+        "control_type": "number",
+        "label": "Email schedule hours until send",
+        "parse_output": "float_conversion",
+        "name": "email_schedule_hours_until_send",
+        "type": "number",
+        "optional": true,
+        "hint": "Hours remaining until send. Must be >= 0.",
+        "render_input": "float_conversion"
+      },
+      {
+        "control_type": "checkbox",
+        "label": "Audience secured",
+        "name": "audience_secured",
+        "type": "boolean",
+        "optional": true,
+        "hint": "False skips the audience guardrail, true activates it. Allowed values: true, false."
+      },
+      {
+        "control_type": "text",
+        "label": "Email marketo program ID",
+        "name": "email_marketo_program_id",
+        "type": "string",
+        "optional": true,
+        "hint": "Marketo Program ID."
+      }
+    ]
+  },
+  {
+    "label": "Tactic details",
+    "name": "tactic_details",
+    "type": "array",
+    "optional": false,
+    "hint": "Tactic details.",
+    "of": "object",
+    "properties": [
+      {
+        "control_type": "text",
+        "label": "Tab name",
+        "name": "tab_name",
+        "type": "string",
+        "optional": true,
+        "hint": "Brief tab to work on. Aliases email_brief_tab and email_brief_tabs are also accepted."
+      },
+      {
+        "control_type": "url",
+        "label": "Tactic link",
+        "name": "tactic_link",
+        "type": "string",
+        "optional": false,
+        "hint": "Tactic URL. Alias tactic_url is also accepted."
+      },
+      {
+        "control_type": "text",
+        "label": "Brief document ID",
+        "name": "brief_document_id",
+        "type": "string",
+        "optional": true,
+        "hint": "Brief document ID."
+      },
+      {
+        "control_type": "text",
+        "label": "Tactic title",
+        "name": "tactic_title",
+        "type": "string",
+        "optional": false,
+        "hint": "Tactic name. Sent as tactic_name and tactic_title on save."
+      },
+      {
+        "control_type": "text",
+        "label": "Task author",
+        "name": "task_author",
+        "type": "string",
+        "optional": false,
+        "hint": "Task author. Sent on save."
+      },
+      {
+        "control_type": "text",
+        "label": "Tactic marketo program ID",
+        "name": "tactic_marketo_program_id",
+        "type": "string",
+        "optional": false,
+        "hint": "Marketo Program ID. Sent on save, build, and approve."
+      }
+    ]
+  },
+  {
+    "label": "Event details",
+    "name": "event_details",
+    "type": "array",
+    "optional": false,
+    "hint": "Event and calendar details.",
+    "of": "object",
+    "properties": [
+      {
+        "control_type": "text",
+        "label": "Start local",
+        "name": "event_time_start_local",
+        "type": "string",
+        "optional": false,
+        "hint": "Event start, format YYYY-MM-DD HH:mm."
+      },
+      {
+        "control_type": "text",
+        "label": "End local",
+        "name": "event_time_end_local",
+        "type": "string",
+        "optional": false,
+        "hint": "Event end, format YYYY-MM-DD HH:mm."
+      },
+      {
+        "control_type": "text",
+        "label": "Timezone",
+        "name": "timezone",
+        "type": "string",
+        "optional": false,
+        "hint": "Event timezone."
+      },
+      {
+        "control_type": "text",
+        "label": "Location",
+        "name": "location",
+        "type": "string",
+        "optional": false,
+        "hint": "Event location."
+      },
+      {
+        "control_type": "text",
+        "label": "Description",
+        "name": "description",
+        "type": "string",
+        "optional": false,
+        "hint": "Event description."
+      },
+      {
+        "control_type": "url",
+        "label": "Calendar links google",
+        "name": "calendar_links_google",
+        "type": "string",
+        "optional": false,
+        "hint": "Google Calendar link."
+      },
+      {
+        "control_type": "url",
+        "label": "Calendar links outlook 365",
+        "name": "calendar_links_outlook_365",
+        "type": "string",
+        "optional": false,
+        "hint": "Outlook 365 calendar link."
+      },
+      {
+        "control_type": "url",
+        "label": "Calendar links outlook com",
+        "name": "calendar_links_outlook_com",
+        "type": "string",
+        "optional": false,
+        "hint": "Outlook.com calendar link."
+      },
+      {
+        "control_type": "url",
+        "label": "Calendar links yahoo",
+        "name": "calendar_links_yahoo",
+        "type": "string",
+        "optional": false,
+        "hint": "Yahoo calendar link."
+      }
+    ]
+  }
+]

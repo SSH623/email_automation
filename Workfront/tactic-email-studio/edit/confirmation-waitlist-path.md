@@ -1,8 +1,8 @@
 # Confirmation and waitlist path
 
-Use this path only for confirmation and waitlist emails. Shared rules (message style, "Found it" line, stop messages, program ID terms, tactic program ID check, language, editor last) are in SKILL.md.
+Use this path only for confirmation and waitlist emails. Shared rules (message style, "Found it" line, stop messages, program ID terms, tactic program ID check, language, editor last) are in edit-mode.md.
 
-Confirmation and waitlist emails are standalone: they always exist in the tactic's own automation-platform program (the tactic program ID) with default text, never have or need a tracking task or task link, and have no schedule or audience guardrails. A request to create, set up or write one is a revision on this path. Never send these emails to Create mode ([create]/SKILL.md).
+Confirmation and waitlist emails are standalone: they always exist in the tactic's own automation-platform program (the tactic program ID) with default text, never have or need a tracking task or task link, and have no schedule or audience guardrails. A request to create, set up or write one is a revision on this path. Never send these emails to Create mode ([create]/create-mode.md).
 
 This path skips brief access checks, matching, the task check, the source question, flag checks and template detection. After `get_tactic_details`, one utility call returns the email's content and the event details. A brief or other document is read only when the requester says the email's content is already drafted (Step 3). The requester may be asked only for: the tactic (when no link is given), the brief tab (when the brief has several), another document (when the content isn't in the tactic's brief), blank event details. Language is never asked (the brief builder sets it).
 
@@ -22,7 +22,7 @@ In this file, `<P>` means `CA` for confirmation and `CW` for waitlist. Handle on
 - **Any other link** (in the request or active context): pass it as-is. Do not question it or ask for a different link.
 - **No link:** do not ask for one. Load the Tactic Selection App and use the selected tactic's link.
 - `test_validity` ran first ([studio]/SKILL.md "Steps"); continue only if it passed.
-- Get the tactic details: `get_tactic_details` ran once with `{"process_name": "get_tactic_details", "tactic_id": "<tactic_id>"}` on `Email_Utility`. Take `event_program_id` from `tactic_details` (older name: `tactic_marketo_program`). If it's missing or blank, stop with CW-03 ("Check tactic program ID" in SKILL.md). Ignore the response's tasks; this path never uses them.
+- Get the tactic details: `get_tactic_details` ran once with `{"process_name": "get_tactic_details", "tactic_id": "<tactic_id>"}` on `Email_Utility`. Take `event_program_id` from `tactic_details` (older name: `tactic_marketo_program`). If it's missing or blank, stop with CW-03 ("Check tactic program ID" in edit-mode.md). Ignore the response's tasks; this path never uses them.
 - Then call `Email_Utility` with the `tactic_id` only:
   - Confirmation: `{"process_name": "get_confirmation_email_content", "tactic_id": "<TACTIC_ID>"}`
   - Waitlist: `{"process_name": "get_waitlist_email_content", "tactic_id": "<TACTIC_ID>"}`
@@ -36,8 +36,8 @@ In this file, `<P>` means `CA` for confirmation and `CW` for waitlist. Handle on
 | `msg` | What to do |
 |---|---|
 | `Tactic link is missing` | Load the Tactic Selection App and repeat the same call once with the selected tactic's link. If it still fails, stop with CW-01. |
-| `Marketo program for <tactic link> Tactic is missing. Please reach out to #ask-mops` | Stop with CW-03 ("Check tactic program ID" in SKILL.md). |
-| `Tactic Marketo Program is missing email tokens.` | Stop with CW-02 ("Email can't be loaded" in failure-handling.md). Don't generate content, don't switch to Create mode ([create]/SKILL.md), and don't open the editor. |
+| `Marketo program for <tactic link> Tactic is missing. Please reach out to #ask-mops` | Stop with CW-03 ("Check tactic program ID" in edit-mode.md). |
+| `Tactic Marketo Program is missing email tokens.` | Stop with CW-02 ("Email can't be loaded" in failure-handling.md). Don't generate content, don't switch to Create mode ([create]/create-mode.md), and don't open the editor. |
 | Anything else | Stop with CW-02 ("Email can't be loaded" in failure-handling.md). |
 
 A successful response with no `marketo_program_body` content group or no `marketo_programs` event group is also "Email can't be loaded".
@@ -109,4 +109,4 @@ Fill the editor using these sources plus the fixed values in "Confirmation and w
 | `email_cta_url` | Step 4: the CTA URL rule (drafted content, then `tactic.event_landing_page`, then the default, with UTMs on the last two); never empty |
 | `email_banner_image` | Empty |
 
-Use the returned `email_label` as the email label and name; build it from the tactic title only when it is blank (see "Confirmation and waitlist values"). Do not require, look up, or create a tracking task. Then launch the editor per "Editor is always the last tool" in SKILL.md.
+Use the returned `email_label` as the email label and name; build it from the tactic title only when it is blank (see "Confirmation and waitlist values"). Do not require, look up, or create a tracking task. Then launch the editor per "Editor is always the last tool" in edit-mode.md.

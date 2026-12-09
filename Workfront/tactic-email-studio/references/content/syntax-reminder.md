@@ -1,18 +1,18 @@
 # Reminder email syntax
 
-How reminder tokens are laid out. Reminders run on the standard path ([edit]/standard-email-path.md). They are normally built by Create mode ([create]/SKILL.md), so most arrive complete and need only small edits. Use this file to:
+How reminder tokens are laid out. Reminders run on the standard path ([edit]/standard-email-path.md). They are normally built by Create mode ([create]/create-mode.md), so most arrive complete and need only small edits. Use this file to:
 
 - place brief content into the right token when the reminder exists only in the brief (Step 8 of [edit]/standard-email-path.md);
 - fill a token that is blank or a placeholder;
 - check, and if needed rebuild, the Add to calendar block in `body_para_3`.
 
-Never rewrite a value that is real content. Write generated text in the email's language ("Language" in [edit]/SKILL.md). Event date, time and When/Where formats are in "When and Where lines" in [edit]/editor-parameters.md. Never write `TBC`.
+Never rewrite a value that is real content. Write generated text in the email's language ("Language" in [edit]/edit-mode.md). Event date, time and When/Where formats are in "When and Where lines" in [edit]/editor-parameters.md. Never write `TBC`.
 
 ## Cancellation, postponement, know before you go and last-minute change
 
 Event cancellation, event postponement, know before you go and last-minute change emails use this file exactly as reminders do: the same tokens, placing by part, CTA text, eyebrow and banner left empty, a CTA URL in `email_cta_url` (the CTA URL rule), and the Add to calendar block at the end of `body_para_3`. Only these parts don't apply:
 
-- **Duration:** they have no days or hours. Their stage values are `cancellation`, `postponement`, `KBYG` and `last_min` (stage table in [edit]/SKILL.md).
+- **Duration:** they have no days or hours. Their stage values are `cancellation`, `postponement`, `KBYG` and `last_min` (stage table in [edit]/edit-mode.md).
 - **Blank-value defaults:** the countdown heading, the subject table, the preheader example and the "is coming up!" intro are written for reminders. Don't use them. These emails normally arrive complete. If a heading, subject, preheader or intro is blank, follow the Populate rule in [edit]/editor-parameters.md (ask the requester) instead of writing reminder text. The other defaults (sign-off, From name, Reply-to, UTMs, When and Where layout) still apply.
 - **Email launch date:** when the task has no email launch date, these emails use today's date, not the calculated reminder email launch date (N days or N hours before the event start). See "Email launch date" under "Standard path values" in [edit]/editor-parameters.md.
 - **Last-minute change:** a small change or late detail shared after the event was announced, for example a venue change. It is not the pre-event "last chance to register" push.
@@ -20,7 +20,7 @@ Event cancellation, event postponement, know before you go and last-minute chang
 
 ## Durations
 
-A reminder can be any number of days from 1 to 7, or hours from 1 to 3, before the event. Take the duration from the email itself (label, UTM content, task or brief row). Stage values are `reminder-{N}D` and `reminder-{N}H` (stage table in [edit]/SKILL.md). Keep the sequence number and UTM content the email already has; the sequence rules are in Step 7 of [edit]/standard-email-path.md.
+A reminder can be any number of days from 1 to 7, or hours from 1 to 3, before the event. Take the duration from the email itself (label, UTM content, task or brief row). Stage values are `reminder-{N}D` and `reminder-{N}H` (stage table in [edit]/edit-mode.md). Keep the sequence number and UTM content the email already has; the sequence rules are in Step 7 of [edit]/standard-email-path.md.
 
 ## Heading and subject (only when blank)
 

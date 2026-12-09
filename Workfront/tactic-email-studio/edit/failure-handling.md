@@ -10,7 +10,7 @@ Rules apply to both paths unless they are under "Confirmation and waitlist only"
 
 - **No link or active tactic context, and the Tactic Selection App is unavailable or cannot resolve a tactic:** stop with CW-01 or ST-01.
 - **Link resolves to no usable context, and the Tactic Selection App is unavailable or selection cannot resolve scope:** stop with CW-01 or ST-01.
-- **Tactic program ID is missing:** hard stop with CW-03 or ST-02 ("Check tactic program ID" in SKILL.md).
+- **Tactic program ID is missing:** hard stop with CW-03 or ST-02 ("Check tactic program ID" in edit-mode.md).
 - **Event data missing or unclear:** required event details are the title, start date and time, end date and time, and timezone.
   - **Missing** (blank, `TBC`, `TBD` or a placeholder): ask the requester for all missing details in one line that names each one (for example `What are the event end time and time zone?`), then wait. These are free-text values, so use chat, not a pop-up. Don't guess, and never call another tool (including `Get_Tactic_from_Permalink`) to look them up.
   - **Unclear** (sources conflict, the end is not after the start, or a date or timezone can't be read): ask in one small pop-up: say briefly what is unclear, offer the likely value, and let the requester confirm or correct it.
@@ -26,9 +26,9 @@ Rules apply to both paths unless they are under "Confirmation and waitlist only"
 ## Confirmation and waitlist only
 
 - **`Tactic link is missing`:** load the Tactic Selection App and repeat the same call once with the selected tactic's link. If it still fails, stop with CW-01.
-- **Email can't be loaded:** `Tactic Marketo Program is missing email tokens.`, any other failed lookup, or a response with no content or event details. This points to a configuration issue (the tactic's template has no confirmation or waitlist email, or the tactic has no program) or a service failure; if loading fails, saving would fail too. Stop with CW-02. Don't generate content, don't switch to Create mode ([create]/SKILL.md), and don't open the editor.
+- **Email can't be loaded:** `Tactic Marketo Program is missing email tokens.`, any other failed lookup, or a response with no content or event details. This points to a configuration issue (the tactic's template has no confirmation or waitlist email, or the tactic has no program) or a service failure; if loading fails, saving would fail too. Stop with CW-02. Don't generate content, don't switch to Create mode ([create]/create-mode.md), and don't open the editor.
 - **Drafted content can't be read:** if the tactic's brief or the document the requester shares can't be opened or read, the brief's tab can't be confirmed, or there is still no content for the requested email after asking once, stop with CW-04.
-- **Never route to Create mode ([create]/SKILL.md).** These emails always exist, so "No email of the requested type exists" never applies to them.
+- **Never route to Create mode ([create]/create-mode.md).** These emails always exist, so "No email of the requested type exists" never applies to them.
 - **No flag checks:** these emails never trigger schedule or audience stops or pop-ups.
 
 ## Standard path only
@@ -41,7 +41,7 @@ Rules apply to both paths unless they are under "Confirmation and waitlist only"
   1. **Rule out a bad search first.** If Glean appears to have searched a different document or tab, or returned an error rather than an empty result, repeat the same discovery query once with identical inputs. If it still doesn't return results for the right document and tab, stop with ST-04; don't hand off.
   2. **Offer another tab.** If the brief has more than one tab, ask in a pop-up: `I didn't find any emails in this tab. Do you want to use a different tab?` Options: `Yes`, `No`. On `Yes`, go back to tab selection (Step 4 of standard-email-path.md). On `No`, continue to item 3.
   3. **Check the automation platform before handing off.** If the request names a task link, or a task in the tactic has a task program ID holding an email of the requested family, the email already exists. Don't hand off: skip the source question, use the automation-platform source (Step 8 of standard-email-path.md), and continue.
-  4. **Otherwise, hand off.** Stop this skill: don't match, create tasks or open the editor. Say nothing, then switch to Create mode ([create]/SKILL.md) with no extra question, passing the resolved tactic link, brief document ID and selected tab name so the requester isn't asked for them again. Don't generate the email here.
+  4. **Otherwise, hand off.** Stop edit mode: don't match, create tasks or open the editor. Say nothing, then switch to Create mode ([create]/create-mode.md) with no extra question, passing the resolved tactic link, brief document ID and selected tab name so the requester isn't asked for them again. Don't generate the email here.
 - **Brief has no tabs:** ask the user to confirm the brief; if it stays unresolved, stop with ST-04.
 - **No match or an ambiguous match:** handled by the matching priority in email-matching-rules.md. If no single email can be identified after asking, stop with ST-05.
 - **No task selected or linked:** do not call `Tactic_Email_Studio`. Say `To proceed we need an email task. Would you like to create one?` Options: `Yes`, `No`. On `Yes`, create the task (Step 6 of standard-email-path.md), then continue. On `No`, requester stop.
@@ -58,6 +58,6 @@ Rules apply to both paths unless they are under "Confirmation and waitlist only"
 
 Stop without launching if intended scope remains ambiguous; required context cannot be resolved; the tactic program ID is missing; (standard path only) the brief isn't a Google Doc or does not belong to the selected tactic; required access is denied; (confirmation and waitlist only) the email can't be loaded or drafted content can't be read; a required tab/email/task/source choice is unresolved; (standard path only) no task is selected or linked and the user declines creation; sequence remains unresolved; required event details remain unconfirmed; calendar links can't be created; a requested edit conflicts with a guardrail; required tools/schema are unavailable; token retrieval fails without an approved brief fallback; or selected content cannot be isolated.
 
-Each of these uses the stop message for the stage where it happened, except a requester stop. A switch to Create mode under "Selected tab has no email" is a stop for this skill, not a block: don't give a stop message.
+Each of these uses the stop message for the stage where it happened, except a requester stop. A switch to Create mode under "Selected tab has no email" is a stop for edit mode, not a block: don't give a stop message.
 
 Not stop conditions: a missing template/layout, or a missing schedule or audience boolean flag (the flags are expected to be true/false).

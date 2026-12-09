@@ -1,6 +1,6 @@
 # Standard email path
 
-Use this path for every existing email except confirmation and waitlist (reminders, cancellation, postponement, know before you go, last minute, pre-event, post-event). Cancellation, postponement, know before you go and last minute emails follow every reminder rule on this path ("Cancellation, postponement, know before you go and last minute follow reminder rules" in SKILL.md). Which email is in scope, and that it is an edit, was decided before this path ([studio]/references/shared/modes-and-scope.md). Shared rules (message style, "Found it" line, stop messages, program ID terms, tactic program ID check, language, token syntax, editor last) are in SKILL.md. Failure and stop rules are in failure-handling.md; stop message text and ST codes are in [studio]/references/shared/stage-messages.md. Reminder token layout is in [studio]/references/content/syntax-reminder.md.
+Use this path for every existing email except confirmation and waitlist (reminders, cancellation, postponement, know before you go, last minute, pre-event, post-event). Cancellation, postponement, know before you go and last minute emails follow every reminder rule on this path ("Cancellation, postponement, know before you go and last minute follow reminder rules" in edit-mode.md). Which email is in scope, and that it is an edit, was decided before this path ([studio]/references/shared/modes-and-scope.md). Shared rules (message style, "Found it" line, stop messages, program ID terms, tactic program ID check, language, token syntax, editor last) are in edit-mode.md. Failure and stop rules are in failure-handling.md; stop message text and ST codes are in [studio]/references/shared/stage-messages.md. Reminder token layout is in [studio]/references/content/syntax-reminder.md.
 
 1. Look up the tactic.
 2. Check tactic program ID.
@@ -58,7 +58,7 @@ Once the link/context resolves, give the "Found it" line, then continue.
 
 ## 2. Check tactic program ID
 
-Run "Check tactic program ID" in SKILL.md. Task program IDs are used in Step 5.
+Run "Check tactic program ID" in edit-mode.md. Task program IDs are used in Step 5.
 
 ## 3. Check brief access
 
@@ -191,4 +191,4 @@ For the selected email's follow-up Glean query, use a targeted prompt such as:
 
 ## 12. Launch the editor
 
-Fill the editor fields with editor-parameters.md, using its "Standard path values". On the automation-platform source use tokens returned by `get_email_program_content`; on the brief source use content retrieved for the one selected email. Pass the brief as the full brief document link, never a bare ID ("Brief document link" in editor-parameters.md). The email object also carries `mode: edit`, its `email_program_id` (when it has one), its single subject line and preheader in `_1` (`_2` and `_3` empty), and the task flags and locks from Step 10 ([studio]/references/shared/email-studio-load.md). In a whole-set load, each existing email is one entry in the same payload. Then launch the editor per "Editor is always the last tool" in SKILL.md.
+Fill the editor fields with editor-parameters.md, using its "Standard path values". On the automation-platform source use tokens returned by `get_email_program_content`; on the brief source use content retrieved for the one selected email. Pass the brief as the full brief document link, never a bare ID ("Brief document link" in editor-parameters.md). The email object also carries `mode: edit`, its `email_program_id` (when it has one), its single subject line and preheader in `_1` (`_2` and `_3` empty), and the task flags and locks from Step 10 ([studio]/references/shared/email-studio-load.md). In a whole-set load, each existing email is one entry in the same payload. Then launch the editor per "Editor is always the last tool" in edit-mode.md.
