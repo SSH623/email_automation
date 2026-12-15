@@ -97,5 +97,5 @@
       }
     ]
   },
-  "notes": "Failure msgs: 'Tactic link is missing' (CW-01), 'Marketo program ... is missing' (CW-03), 'Tactic Marketo Program is missing email tokens.' (CW-02). Output grouped as in the previous contract; input switched to tactic_id."
+  "notes": "Failure msgs: 'Tactic link is missing' (CW-01), 'Marketo program ... is missing' (CW-03), 'Tactic Marketo Program is missing email tokens.' (not a stop: tokens are filled from the syntax and the event details). Output grouped as in the previous contract; input switched to tactic_id."
 }

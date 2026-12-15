@@ -38,23 +38,25 @@ Fill-in rules:
 
 Whenever any tool returns `process_flag: false`, an error code, or an error message, stop and give the stop message above. Read the returned `msg` or error, work out what it means, and write the Reason as one plain sentence a requester can paste to #ask-mops and Marketing Operations will understand. Keep the meaning, names and any link from the response. Drop raw payloads, IDs, stack traces and jargon. The stage code and name come from the step that failed; if no row fits, use the "No matching row" rule. The message always goes in the code block so it can be copied in one click.
 
+**Exceptions (confirmation and waitlist path only):** the `process_flag` of `get_tactic_details` is ignored as long as the tactic details are returned, and missing email tokens are not a stop ([edit]/confirmation-waitlist-path.md, Step 1).
+
 ## Confirmation and waitlist path
 
 | Code | Stage name | When | Reason |
 |---|---|---|---|
 | CW-01 | Find the tactic | No tactic could be resolved: the Tactic Selection App is unavailable, nothing was selected, or `Tactic link is missing` came back again after the retry | `The tactic couldn't be found.` |
 | CW-01 | Find the tactic | A brief link was given and no tactic could be resolved from it or from the Tactic Selection App | `The brief isn't linked to a tactic, so the tactic couldn't be found.` |
-| CW-02 | Load the <confirmation/waitlist> email | `Tactic Marketo Program is missing email tokens.` | `The <confirmation/waitlist> email couldn't be loaded for this tactic. Its program has no <confirmation/waitlist> email content.` |
-| CW-02 | Load the <confirmation/waitlist> email | Any other failed lookup, a rejected process name, or a response with no content or event details | `The <confirmation/waitlist> email couldn't be loaded for this tactic.` |
+| CW-01 | Find the tactic | The tactic details are missing: `get_tactic_details` errors, or `result.tactic_details` is missing or empty | `The tactic details couldn't be found.` |
+| CW-02 | Load the <confirmation/waitlist> email | The content call errors, the process name is rejected, or it fails with a `msg` that no other row covers. Missing email content is not a stop ("No email content returned" in [edit]/confirmation-waitlist-path.md) | `The <confirmation/waitlist> email couldn't be loaded for this tactic.` |
 | CW-03 | Check the tactic program | The tactic program ID is missing ("Check tactic program ID" in [edit]/edit-mode.md) | `This tactic has no automation-platform program yet, so the editor can't open. Marketing Operations needs to add the program.` |
 | CW-04 | Read the drafted content | The tactic's brief or the shared document can't be opened or read | `The document with the drafted email content couldn't be opened or read.` |
 | CW-04 | Read the drafted content | The brief has no tabs, or no tab could be confirmed | `The brief's tabs couldn't be read, so the drafted content couldn't be found.` |
 | CW-04 | Read the drafted content | No content for the requested email was found, even in the document the requester shared | `No <confirmation/waitlist> content was found in the shared content.` |
 | CW-05 | Confirm event details | A required event detail is still missing or unclear after asking | `A required event detail is missing: <detail names>.` |
 | CW-06 | Build calendar links | calendar_links.py can't run or fails | `The calendar links couldn't be created.` |
-| CW-08 | Validate the tactic | `test_validity` doesn't return valid | The returned `msg`, rewritten in plain words |
-| CW-08 | Validate the tactic | `Email_Utility` is unavailable or the call fails | `The tactic couldn't be validated.` |
 | CW-07 | Open the editor | The editor is unavailable, won't launch, doesn't accept calendar links, or a required editor field can't be filled | `The email revision editor couldn't be opened.` (add `It doesn't accept calendar links.` or `A required field couldn't be filled: <field>.` when that is the cause) |
+
+This path never validates the tactic (CW-08 is retired).
 
 ## Standard path
 
@@ -84,7 +86,7 @@ Template detection never stops the process or asks a question (ST-13 is retired)
 
 ## Create mode stops
 
-Create mode uses the same message format. Use the stage code of the failing step where one exists (CW-08 / ST-14 for validation). Otherwise:
+Create mode uses the same message format. Use the stage code of the failing step where one exists (ST-14 for validation). Otherwise:
 
 | Code | Stage name | When | Reason |
 |---|---|---|---|

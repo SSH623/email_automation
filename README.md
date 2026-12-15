@@ -1,8 +1,14 @@
 # Email Automation
 
-Email Automation is one project made of four Workato MCP apps. Together they cover the email campaign workflow, from picking a tactic to building and approving its emails. Tactic Selection and Brief Builder are **v1**, Email Studio is **v2.4**, and the Email Revision App is **v1.7** in Production. The new Workfront versions, all Sandbox only and in progress under `Workfront/`, are **Email_Studio v3.3** (Email Studio and the Email Revision App merged into one app), **Brief Builder v2.1** and the **`tactic-email-studio` skill v1.1**.
+Email Automation is one project made of four Workato MCP apps. Together they cover the email campaign workflow, from picking a tactic to building and approving its emails. Tactic Selection and Brief Builder are **v1**, Email Studio is **v2.4**, and the Email Revision App is **v1.7** in Production. The new Workfront versions, all Sandbox only and in progress under `Workfront/`, are **Email_Studio v3.3** (Email Studio and the Email Revision App merged into one app), **Brief Builder v2.1** and the **`tactic-email-studio` skill v1.2**.
 
-## Latest changes (2026-12-09)
+## Latest changes (2026-12-15)
+
+| What | Version | In short |
+| --- | --- | --- |
+| **`tactic-email-studio` skill** | v1.2 | Confirmation and waitlist emails skip tactic validation: the tactic blocks them only when its details or its program are missing. Missing email content is filled from the syntax and the event details. Zip build script removed. |
+
+### 2026-12-09
 
 | What | Version | In short |
 | --- | --- | --- |
@@ -101,7 +107,7 @@ If an app loads from a new domain, add it to this table and to the app's allowed
 | Brief Builder | v1 | Initial release. Sandbox adds help text for the event fields (time zone, start time, end time, location, title) that Production does not have yet. |
 | Email Studio | v2.4 (Production), v2.5 (Sandbox) | v2.5, Sandbox only: double spaces, blank lines and bullets are kept in body paragraphs. v2.4: full-screen mode: an Expand button opens the app full screen in Claude, with settings on the left and Template and layout above the preview on the right. The compact chat view is unchanged. Production and Sandbox are identical. See the changelog below. |
 | Email_Studio (merge) | v3.3 | Sandbox only, in progress. Started from Email Studio v2.4. Loads from `Email_Repository` and the skill's payload (v3.2); `Email_Release` payload fixes, reminder process names and refresh after every save (v3.3). The `App` version in the file is `3.3.0`. Adds Enhance with AI, mandatory CTA URL UTMs and a read-only task link; removes Push All to Brief and task picking. Saves to `Email_Repository` (`stage`), releases through `Email_Release`, and activates confirmation and waitlist autoresponders instead of scheduling them. See the changelog below. |
-| `tactic-email-studio` skill | v1.1 | In `Workfront/tactic-email-studio/`. v1.1: one skill again (`create/` and `edit/` are mode files, not skills), with a build script for the upload zip. First versioned release; the version is also at the top of `SKILL.md`. See the changelog below. |
+| `tactic-email-studio` skill | v1.2 | In `Workfront/tactic-email-studio/`. v1.2: confirmation and waitlist emails skip tactic validation. v1.1: one skill again (`create/` and `edit/` are mode files, not skills). First versioned release; the version is also at the top of `SKILL.md`. See the changelog below. |
 | Email Revision App | v1.7 (Production), v1.8 (Sandbox) | v1.8, Sandbox only: double spaces and blank lines are kept in body paragraphs. v1.7: full-screen mode, the same as Email Studio v2.4. Loads one email for revision, with Enhance with AI on body paragraphs. Long or HTML tool errors are replaced by a short message. Saves through `Email_Brief_Schema` "Save_Revision". Single-email push only, and the CTA URL keeps its UTM parameters. Audience-secured or scheduled emails keep their received send date and banner, build against their own Marketo program, and pre-event/post-event ones also keep their template and layout. Production and Sandbox are identical. See the changelog below. |
 
 When Sandbox changes are promoted to Production, bump the version here and add an entry to the app's changelog. The Workfront apps and the skill also bump their version once per push, with one changelog entry per push (commits between two pushes share it), and keep the version written in the file in step (`new App({ version })` in the apps, the line under the title in `SKILL.md`). Production keeps a single file; earlier versions live in the git history. Put the release date under each changelog entry.
@@ -278,15 +284,22 @@ Committed 2026-12-08. Sandbox only. `App` version in the file: `2.0.0`.
 
 ## tactic-email-studio skill Changelog
 
-The skill is in `Workfront/tactic-email-studio/` (moved from `Workfront/Email Studio/tactic-email-studio-full/`). It is the source of truth for the payloads the Workfront apps receive. The installed plugin copies in Claude are only updated when the plugin is republished from this folder. Each push adds the next version here.
+The skill is in `Workfront/tactic-email-studio/` (moved from `Workfront/Email Studio/tactic-email-studio-full/`). It is the source of truth for the payloads the Workfront apps receive. Each push adds the next version here.
 
-**Uploading it to Claude.** It is one skill: the only `SKILL.md` is at the top; `create/create-mode.md` and `edit/edit-mode.md` are files it reads. Build the zip with:
+The skill is released by pushing this repository to `main`. It is one skill: the only `SKILL.md` is at the top; `create/create-mode.md` and `edit/edit-mode.md` are files it reads.
 
-```
-Workfront/build_tactic_email_studio_skill.sh
-```
+### v1.2
 
-It writes `Workfront/dist/tactic-email-studio.zip` without macOS metadata (`__MACOSX/`, `.DS_Store`) and checks that it holds exactly one `SKILL.md`. Upload that file. `Workfront/dist/` and zips are not committed.
+Committed 2026-12-15.
+
+**Confirmation and waitlist: no tactic validation**
+- These emails no longer call `test_validity`. The tactic blocks them only when its details are missing (CW-01, `The tactic details couldn't be found.`) or its program is missing (CW-03). The `process_flag` of `get_tactic_details` is ignored when the details are returned.
+- When they are requested with other emails and validation fails, only the other emails stop (ST-14).
+- Missing email content is no longer a stop: the tokens are filled from the syntax and the event details. CW-02 is now only for a failed content call.
+- CW-08 is retired. Missing required event details (CW-05), unreadable drafted content (CW-04), calendar link (CW-06) and editor (CW-07) failures still stop.
+
+**Release**
+- Removed the zip build script added in v1.1; the skill is released through git.
 
 ### v1.1
 

@@ -178,5 +178,5 @@ After a postponement email is built (new date confirmed), check the other emails
 - **Dates never block** (create rule B). Reminder dates depend on the mode: **create** shifts a weekend date to the preceding Friday and drops a reminder whose date has passed; **edit** never shifts, drops or changes the date (the task's own `email_launch_date` is kept as is).
 - **Never claim a result a tool didn't return.** Never invent tools, fields, tasks or content.
 - **Never change task status, create peer-review tasks, or edit the brief or task comments.**
-- Everything the requester sees comes from `Found it: <tactic name>.` (after validation), a question, `Loaded <what was loaded>.`, or a stop message.
+- Everything the requester sees comes from `Found it: <tactic name>.` (after the tactic details are found), a question, `Loaded <what was loaded>.`, or a stop message.
 

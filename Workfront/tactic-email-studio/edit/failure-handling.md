@@ -25,8 +25,11 @@ Rules apply to both paths unless they are under "Confirmation and waitlist only"
 
 ## Confirmation and waitlist only
 
+- **No validation:** `test_validity` is never called for these emails, and its result never blocks them.
+- **Tactic details are missing:** `get_tactic_details` errors, or `result.tactic_details` is missing or empty. Stop with CW-01. Ignore that call's `process_flag`: if the details are there, continue.
 - **`Tactic link is missing`:** load the Tactic Selection App and repeat the same call once with the selected tactic's link. If it still fails, stop with CW-01.
-- **Email can't be loaded:** `Tactic Marketo Program is missing email tokens.`, any other failed lookup, or a response with no content or event details. This points to a configuration issue (the tactic's template has no confirmation or waitlist email, or the tactic has no program) or a service failure; if loading fails, saving would fail too. Stop with CW-02. Don't generate content, don't switch to Create mode ([create]/create-mode.md), and don't open the editor.
+- **No email content returned** (no content group, or `Tactic Marketo Program is missing email tokens.`): not a stop. Fill the tokens from the syntax and the event details ("No email content returned" in confirmation-waitlist-path.md).
+- **Email can't be loaded:** the content call errors, the process name is rejected, or it fails with any other `msg`. This is a tool failure. Stop with CW-02. Don't generate content, don't switch to Create mode ([create]/create-mode.md), and don't open the editor.
 - **Drafted content can't be read:** if the tactic's brief or the document the requester shares can't be opened or read, the brief's tab can't be confirmed, or there is still no content for the requested email after asking once, stop with CW-04.
 - **Never route to Create mode ([create]/create-mode.md).** These emails always exist, so "No email of the requested type exists" never applies to them.
 - **No flag checks:** these emails never trigger schedule or audience stops or pop-ups.
@@ -56,7 +59,7 @@ Rules apply to both paths unless they are under "Confirmation and waitlist only"
 
 ## Stop without launching
 
-Stop without launching if intended scope remains ambiguous; required context cannot be resolved; the tactic program ID is missing; (standard path only) the brief isn't a Google Doc or does not belong to the selected tactic; required access is denied; (confirmation and waitlist only) the email can't be loaded or drafted content can't be read; a required tab/email/task/source choice is unresolved; (standard path only) no task is selected or linked and the user declines creation; sequence remains unresolved; required event details remain unconfirmed; calendar links can't be created; a requested edit conflicts with a guardrail; required tools/schema are unavailable; token retrieval fails without an approved brief fallback; or selected content cannot be isolated.
+Stop without launching if intended scope remains ambiguous; required context cannot be resolved; the tactic program ID is missing; (standard path only) the brief isn't a Google Doc or does not belong to the selected tactic; required access is denied; (confirmation and waitlist only) the tactic details are missing, the email can't be loaded or drafted content can't be read; a required tab/email/task/source choice is unresolved; (standard path only) no task is selected or linked and the user declines creation; sequence remains unresolved; required event details remain unconfirmed; calendar links can't be created; a requested edit conflicts with a guardrail; required tools/schema are unavailable; token retrieval fails without an approved brief fallback; or selected content cannot be isolated.
 
 Each of these uses the stop message for the stage where it happened, except a requester stop. A switch to Create mode under "Selected tab has no email" is a stop for edit mode, not a block: don't give a stop message.
 

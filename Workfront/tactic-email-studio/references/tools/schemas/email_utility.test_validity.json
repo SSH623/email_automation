@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "tool": "Email_Utility",
   "process_name": "test_validity",
-  "description": "Validate the tactic. First call of every request. Failure msg goes to the stop message.",
+  "description": "Validate the tactic. First call of every request, except for confirmation and waitlist emails, which never call it. Failure msg goes to the stop message.",
   "input_status": "confirmed",
   "output_status": "confirmed",
   "input": {

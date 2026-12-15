@@ -2,7 +2,7 @@
 
 # Edit mode
 
-> Tactic selection, `test_validity`, `get_tactic_details` and the repository read already ran in [studio]/SKILL.md "Steps" (1 to 5). Don't call them again here: reuse those responses wherever this file says to call them. Mode (create or edit) was already decided from data ([studio]/references/shared/modes-and-scope.md); this file handles emails whose mode is **edit**, and tasks are found, linked and created per [studio]/references/shared/tasks.md.
+> Tactic selection, `test_validity`, `get_tactic_details` and the repository read already ran in [studio]/SKILL.md "Steps" (1 to 5); on the confirmation and waitlist path, `test_validity` and the repository read are skipped. Don't call them again here: reuse those responses wherever this file says to call them. Mode (create or edit) was already decided from data ([studio]/references/shared/modes-and-scope.md); this file handles emails whose mode is **edit**, and tasks are found, linked and created per [studio]/references/shared/tasks.md.
 
 
 ## Purpose
@@ -82,7 +82,7 @@ Event cancellation, event postponement, know before you go and last minute email
 ### Execution
 
 - Execute the chosen path file as a procedure starting at its Step 1, not as a reference to evaluate. Follow the steps in order.
-- Once the tactic is known, the first call is "Validate the tactic" below; only the brief-to-tactic lookup or the Tactic Selection App may come before it, when needed to identify the tactic. Then run the entry-point lookup defined in Step 1 of the path file. Do not search for tools or check tool availability before that lookup. Load only the tool needed for the current step, when it is needed.
+- Once the tactic is known, the first call is "Validate the tactic" below (on the confirmation and waitlist path, `get_tactic_details`); only the brief-to-tactic lookup or the Tactic Selection App may come before it, when needed to identify the tactic. Then run the entry-point lookup defined in Step 1 of the path file. Do not search for tools or check tool availability before that lookup. Load only the tool needed for the current step, when it is needed.
 - Never stop or give the blocked-outcome message before the lookup has been attempted. A tool not yet needed is not a missing tool. A missing tool is a stop condition only at the step that uses it; check for the revision editor at the launch step, after every earlier step is complete.
 - Use only registered tools whose live descriptions and schemas support the requested operation. Required capabilities may include `Email_Utility`, `email_repository`, `email_editor_utility` (only for `tactic_from_email_brief`), Glean Chat/Search, a multiple-choice prompt, `Tactic_Email_Studio`, the configured Tactic Selection App, and a Google Drive permission tool. Do not use `Get_Tactic_from_Permalink` anywhere in this skill; when event details are missing, ask the requester instead. Names in this skill do not prove availability. Check the live schema before use; if a required capability is unavailable, stop with the stage message for the current step ([studio]/references/shared/stage-messages.md). Never fabricate a tool, parameter, response, or completed action.
 - Use stop messages only for conditions listed in failure-handling.md.
@@ -116,7 +116,7 @@ Each email type defines which tokens it uses and what goes in each: [studio]/ref
 
 The first result line after a successful lookup is `Found it: <tactic name>.` Always the tactic name, whatever started the request (tactic link, task link, brief, or the Tactic Selection App), and for a whole set or a single email alike. Never a task name. Use `tactic.tactic_title`. Do not include internal IDs, and do not narrate how it was resolved.
 
-Give this line only when the lookup succeeded (`process_flag: true`). If the lookup fails, give only the message for that failure, never "Found it" followed by a stop: that reads as good news and then bad news, and a failed response usually has no name to show anyway.
+Give this line only when the lookup succeeded (`process_flag: true`; on the confirmation and waitlist path, when the tactic details were returned and no stop applies). If the lookup fails, give only the message for that failure, never "Found it" followed by a stop: that reads as good news and then bad news, and a failed response usually has no name to show anyway.
 
 ### Stop messages
 
@@ -126,11 +126,13 @@ When the requester chooses to stop (for example declines task creation), it isn'
 
 ### Validate the tactic
 
+**Standard path and Create mode only.** The confirmation and waitlist path never calls `test_validity`, and a failed validation of other emails in the same request never blocks it ([studio]/SKILL.md "Steps", step 2).
+
 Already done once by [studio]/SKILL.md "Steps" (step 2) before anything else. Don't repeat it. The call is `Email_Utility` with `{ "process_name": "test_validity", "tactic_id": "<tactic_id>" }` . `tactic_id` comes from the tactic link (split by `/`, from 0: index 7 is `project`, index 8 is the ID), the Tactic Selection App or `tactic_from_email_brief`.
 
 - **Valid:** `process_flag` is `true` (always a boolean) and `msg` is `Tactic is valid for email process`. Continue silently.
-- **Not valid:** `process_flag` is `false`. Stop with CW-08 or ST-14; the Reason is the returned `msg` rewritten in plain words (keep its meaning and any link), in the copy-paste message for #ask-mops. Don't interpret, fix, or retry.
-- **Tool unavailable or call errors:** stop with CW-08 or ST-14 and the reason `The tactic couldn't be validated.`
+- **Not valid:** `process_flag` is `false`. Stop with ST-14; the Reason is the returned `msg` rewritten in plain words (keep its meaning and any link), in the copy-paste message for #ask-mops. Don't interpret, fix, or retry.
+- **Tool unavailable or call errors:** stop with ST-14 and the reason `The tactic couldn't be validated.`
 
 ### Email launch date
 
@@ -147,7 +149,7 @@ Registered tool and field names keep their names (for example `tactic_marketo_pr
 
 Both paths run this check as Step 2, right after the lookup. It checks only the tactic program ID, which the editor needs. If it is missing or empty, or the utility's `msg` says the tactic's program is missing (`Marketo program for <tactic link> Tactic is missing. Please reach out to #ask-mops`, or the older `Tactic Marketo Program is missing.`), stop here and do not proceed: stop with CW-03 (confirmation and waitlist) or ST-02 (standard path) from [studio]/references/shared/stage-messages.md, with the tactic link.
 
-Do not continue, guess a program, or use a task program ID in its place. Task program IDs are not checked in this step. `Tactic Marketo Program is missing email tokens.` is a different case: on the confirmation and waitlist path it means the email can't be loaded (stop with CW-02; see "Email can't be loaded" in failure-handling.md).
+Do not continue, guess a program, or use a task program ID in its place. Task program IDs are not checked in this step. `Tactic Marketo Program is missing email tokens.` is a different case: on the confirmation and waitlist path it isn't a stop; the content is filled from the syntax and the event details ("No email content returned" in confirmation-waitlist-path.md).
 
 ### Editor is always the last tool
 

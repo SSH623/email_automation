@@ -167,8 +167,8 @@ Until the recipes are renamed, a tool may still use an older field name. Read an
 
 | Tool | Process | Input | Purpose |
 |---|---|---|---|
-| `Email_Utility` | `test_validity` | `tactic_id` | First call once the tactic is known. Continue only on `process_flag: true` |
-| `Email_Utility` | `get_tactic_details` | `tactic_id` | Second call, once. Tactic details, event program ID, brief tabs, task list |
+| `Email_Utility` | `test_validity` | `tactic_id` | First call once the tactic is known. Continue only on `process_flag: true`. Never called for confirmation and waitlist |
+| `Email_Utility` | `get_tactic_details` | `tactic_id` | Second call, once (first call for confirmation and waitlist). Tactic details, event program ID, brief tabs, task list |
 | `Email_Utility` | `get_task_details` | `task_id` | Not used by the flow (returns only groups and orphans). Schema kept for reference |
 | `Email_Utility` | `build_email_brief` | `tactic_id` | Create, only when brief fields are missing. Generates and saves the brief; returns only `msg` |
 | `Email_Utility` | `get_email_brief` | `tactic_id` | Called by the Brief Builder app, not the skill. Reads the saved brief |

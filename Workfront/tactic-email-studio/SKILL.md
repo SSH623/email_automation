@@ -5,7 +5,7 @@ description: "Runs every MongoDB tactic email request end to end: build an email
 
 # Tactic Email Studio
 
-Version 1.1 (changelog: the repository README, "tactic-email-studio skill Changelog").
+Version 1.2 (changelog: the repository README, "tactic-email-studio skill Changelog").
 
 Requesters say what they want; this file finds the tactic and the emails, then sends each email to create mode (`create/create-mode.md`) or edit mode (`edit/edit-mode.md`). Names follow `references/shared/glossary.md` (it wins on any conflict, then this file).
 
@@ -30,9 +30,11 @@ A Workfront tactic link, a Workfront task link, a Google Doc brief, pasted email
 
 ## Steps (run 1 to 3 once, silently)
 
-1. **Tactic.** Resolve it (above). Only the brief lookup may run before validation.
+1. **Tactic.** Resolve it (above). Only the brief lookup may run before step 2 (or before step 3, when step 2 is skipped).
 2. **Validate.** `Email_Utility` `test_validity` with `tactic_id`. `process_flag: true` → continue silently. `false` → stop with the plain-language `msg`. Nothing else runs before this passes.
-3. **Details.** `Email_Utility` `get_tactic_details` with `tactic_id`, once. Keep the whole response (shape: `references/tools/schemas/email_utility.get_tactic_details.json`). `tactic_link` in it can be empty: keep the requester's link. Check the tactic program ID (`[edit]/edit-mode.md`, "Check tactic program ID"). Then say `Found it: <tactic name>.`
+   - **Only confirmation and/or waitlist requested:** skip this step. Don't call `test_validity`; go straight to step 3.
+   - **Confirmation or waitlist requested together with other emails:** run it for the other emails. If it fails, stop only those emails (`ST-14`), then continue from step 3 with confirmation and waitlist alone.
+3. **Details.** `Email_Utility` `get_tactic_details` with `tactic_id`, once. Keep the whole response (shape: `references/tools/schemas/email_utility.get_tactic_details.json`). `tactic_link` in it can be empty: keep the requester's link. Check the tactic program ID (`[edit]/edit-mode.md`, "Check tactic program ID"). Then say `Found it: <tactic name>.` For confirmation and waitlist, ignore this response's `process_flag`: stop with `CW-01` only when the call errors or `result.tactic_details` is empty, and with `CW-03` when the tactic program ID is missing (`[edit]/confirmation-waitlist-path.md`, Step 1).
 4. **Scope and types.** Decide `scope` and each email's `email_type` (`references/shared/modes-and-scope.md`).
 5. **Repository.** `email_repository` `read_email_program` with `tactic_id`, once, reused. Skip it when the request is only confirmation or waitlist.
 6. **Mode per email, from data** (`references/shared/modes-and-scope.md`): has an `email_program_id` or saved content → edit. Brief content only → edit (load as is). Nothing → create. Confirmation and waitlist are always edit.

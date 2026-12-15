@@ -22,7 +22,7 @@ Use `task_list` from the one `get_tactic_details` call (groups → `email_tasks`
 
 ### Task link as the input
 
-Requester gives a task link → take `task_id` from the URL (split by `/`, from 0: index 7 is `task`, index 8 is the ID; SKILL.md "Inputs"), The link gives no tactic. Open the Tactic Selection App for the tactic, then run validation and `get_tactic_details`. Find the task in `task_list` by `task_id`. The email is that task's email: scope `single`, mode by data (references/shared/modes-and-scope.md).
+Requester gives a task link → take `task_id` from the URL (split by `/`, from 0: index 7 is `task`, index 8 is the ID; SKILL.md "Inputs"), The link gives no tactic. Open the Tactic Selection App for the tactic, then run validation (not for confirmation or waitlist) and `get_tactic_details`. Find the task in `task_list` by `task_id`. The email is that task's email: scope `single`, mode by data (references/shared/modes-and-scope.md).
 
 ## Task rule (global)
 
