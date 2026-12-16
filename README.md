@@ -1,14 +1,13 @@
 # Email Automation
 
-Email Automation is one project made of four Workato MCP apps. Together they cover the email campaign workflow, from picking a tactic to building and approving its emails. Tactic Selection and Brief Builder are **v1**, Email Studio is **v2.4**, and the Email Revision App is **v1.7** in Production. The new Workfront versions, in progress under `Workfront/`, are **Email_Studio** (Email Studio and the Email Revision App merged into one app; v3.4 in Sandbox, v3.3 plus the v3.4 spacing, Enter and link changes in Production), **Brief Builder v2.1** (Sandbox only) and the **`tactic-email-studio` skill v1.3**.
+Email Automation is one project made of four Workato MCP apps. Together they cover the email campaign workflow, from picking a tactic to building and approving its emails. Tactic Selection and Brief Builder are **v1**, Email Studio is **v2.4**, and the Email Revision App is **v1.7** in Production. The new Workfront versions, in progress under `Workfront/`, are **Email_Studio** (Email Studio and the Email Revision App merged into one app; v3.4 in Production and Sandbox), **Brief Builder v2.1** (Sandbox only) and the **`tactic-email-studio` skill v1.3**.
 
 ## Latest changes (2026-12-16)
 
 | What | Version | In short |
 | --- | --- | --- |
 | **`tactic-email-studio` skill** | v1.3 | No email reaches Email Studio with a salutation ("Hi there,", "Dear Jane,", "Ciao"), whatever its type, language or source. Marketo adds it after the build. |
-| **Email_Studio (Workfront), Sandbox** | v3.4 | The salutation field is removed and any salutation left in the body is stripped on load, edit, save, push, build and approve. Includes the Production changes below. |
-| **Email_Studio (Workfront), Production** | v3.3 + spacing, Enter and links | No false empty line inside or after a field, Enter adds a single line break, text links are always `#00684A`. All templates. **Production still has the salutation field**; its removal is waiting for the Sandbox test. |
+| **Email_Studio (Workfront), Production and Sandbox** | v3.4 | The salutation field is removed and any salutation left in the body is stripped on load, edit, save, push, build and approve. No false empty line inside or after a field, Enter adds a single line break, text links are always `#00684A`. All templates. |
 | **Repository** | | Email Studio (Workfront) is split into `Production/` and `Sandbox/`, and the Wrike apps are under `Wrike/`. |
 
 ### 2026-12-15
@@ -52,7 +51,7 @@ Details for each are in the changelogs below.
 | **Brief Builder** (Workfront) | The same screen, loading the saved brief from `Email_Utility` (`get_email_brief`) by Workfront tactic ID. Opened by the `tactic-email-studio` skill through `Email_Brief_Builder`. | v2.1, Sandbox, in progress |
 | **Email Studio** | Load saved email drafts for a tactic, edit and preview email content, and customize templates, layouts, rich text, calls to action, and banners. | v2.4 |
 | **Email Revision App** | Load one email for revision, edit and enhance its content, save drafts, push to the brief, build and approve it. | v1.7 |
-| **Email_Studio** (merge) | Email Studio and the Email Revision App in one app, loaded by the `tactic-email-studio` skill for create and edit alike. The content preview is unchanged from Email Studio. | v3.4 (Sandbox), v3.3 plus spacing, Enter and links (Production), in progress |
+| **Email_Studio** (merge) | Email Studio and the Email Revision App in one app, loaded by the `tactic-email-studio` skill for create and edit alike. The content preview is unchanged from Email Studio. | v3.4, Production and Sandbox |
 | **`tactic-email-studio` skill** | The Claude skill that runs the email flow: builds the brief (Brief Builder), writes or edits the emails and loads them into Email_Studio. | v1.3, in progress |
 
 ## Repository Layout
@@ -120,7 +119,7 @@ If an app loads from a new domain, add it to this table and to the app's allowed
 | Brief Builder (Workfront) | v2.1 | Sandbox only, in progress, in `Workfront/Brief Builder/`. Loads the brief with `Email_Utility` `get_email_brief` by `tactic_id`; eligibility from `number_of_email` or the email tasks in `task_list`; Enhance with AI through `Email_Utility`. The `App` version in the file is `2.1.0`. See the changelog below. |
 | Brief Builder | v1 | Initial release. Sandbox adds help text for the event fields (time zone, start time, end time, location, title) that Production does not have yet. |
 | Email Studio | v2.4 (Production), v2.5 (Sandbox) | v2.5, Sandbox only: double spaces, blank lines and bullets are kept in body paragraphs. v2.4: full-screen mode: an Expand button opens the app full screen in Claude, with settings on the left and Template and layout above the preview on the right. The compact chat view is unchanged. Production and Sandbox are identical. See the changelog below. |
-| Email_Studio (merge) | v3.4 (Sandbox), v3.3 + v3.4 spacing, Enter and links (Production) | In progress. v3.4, Sandbox: no salutation field, salutations stripped from the body. Both files: field spacing, Enter as a line break, link color. Started from Email Studio v2.4. Loads from `Email_Repository` and the skill's payload (v3.2); `Email_Release` payload fixes, reminder process names and refresh after every save (v3.3). The `App` version is `3.4.0` in Sandbox and still `3.3.0` in Production. Adds Enhance with AI, mandatory CTA URL UTMs and a read-only task link; removes Push All to Brief and task picking. Saves to `Email_Repository` (`stage`), releases through `Email_Release`, and activates confirmation and waitlist autoresponders instead of scheduling them. See the changelog below. |
+| Email_Studio (merge) | v3.4 | Production and Sandbox; the only difference is the "Email approved" notice, which only Production has. v3.4: no salutation field, salutations stripped from the body, field spacing, Enter as a line break, link color. Started from Email Studio v2.4. Loads from `Email_Repository` and the skill's payload (v3.2); `Email_Release` payload fixes, reminder process names and refresh after every save (v3.3). The `App` version in both files is `3.4.0`. Adds Enhance with AI, mandatory CTA URL UTMs and a read-only task link; removes Push All to Brief and task picking. Saves to `Email_Repository` (`stage`), releases through `Email_Release`, and activates confirmation and waitlist autoresponders instead of scheduling them. See the changelog below. |
 | `tactic-email-studio` skill | v1.3 | In `Workfront/tactic-email-studio/`. v1.3: no salutation is ever sent to Email Studio. v1.2: confirmation and waitlist emails skip tactic validation. v1.1: one skill again (`create/` and `edit/` are mode files, not skills). First versioned release; the version is also at the top of `SKILL.md`. See the changelog below. |
 | Email Revision App | v1.7 (Production), v1.8 (Sandbox) | v1.8, Sandbox only: double spaces and blank lines are kept in body paragraphs. v1.7: full-screen mode, the same as Email Studio v2.4. Loads one email for revision, with Enhance with AI on body paragraphs. Long or HTML tool errors are replaced by a short message. Saves through `Email_Brief_Schema` "Save_Revision". Single-email push only, and the CTA URL keeps its UTM parameters. Audience-secured or scheduled emails keep their received send date and banner, build against their own Marketo program, and pre-event/post-event ones also keep their template and layout. Production and Sandbox are identical. See the changelog below. |
 
@@ -132,9 +131,9 @@ Production is `Workfront/Email Studio/Production/Email_Studio_Production.html` a
 
 ### v3.4
 
-Committed 2026-12-16. `App` version: `3.4.0` in Sandbox. Production gets only "Spacing", "Enter and lists" and "Links" below and stays at `3.3.0` until the salutation change is copied over.
+Committed 2026-12-16. `App` version in both files: `3.4.0`. Everything below is in Production and Sandbox, except the approval notice.
 
-**No salutation (Sandbox only)**
+**No salutation (Sandbox and Production, all templates)**
 
 Marketo adds the salutation after the build, so one in the content would appear twice.
 - The salutation field is gone from the preview in all five templates, with its styles. `recipient_greeting` is no longer read or kept on the email.
@@ -158,7 +157,6 @@ Marketo adds the salutation after the build, so one in the content would appear 
 - Enter adds a line break (`<br>`), the same as Command+Enter or Shift+Enter, so a new line has no extra gap. Press it twice for a blank line. Before, Enter started a new paragraph with its own spacing.
 - Inside a list, Enter still adds the next item, or leaves the list from an empty item.
 - The bullet and numbered list buttons turn only the selected lines into items, not the whole paragraph.
-- Production only: when a greeting is followed by a line break, only its first line is split off as the salutation; the rest stays in the body.
 
 **Links (Sandbox and Production, all templates)**
 - Every text link carries the inline color `#00684A`, because email clients ignore the app's stylesheet and show their default blue. It is applied on load, edit, save and release.
@@ -170,10 +168,7 @@ Marketo adds the salutation after the build, so one in the content would appear 
 - `Email_Studio_Sandbox.html` was split into `Production/Email_Studio_Production.html` and `Sandbox/Email_Studio_Sandbox.html`. The `tests/` folder from v3.2 was removed.
 
 **Testing**
-- The salutation change was checked in Sandbox in headless Chrome: 297 checks passed, over 11 email types, the five templates in four layouts each, about 35 greetings, and the save, push, build and approve payloads. It has not yet been tested in the live app or in a real email.
-
-**Next**
-- After the Sandbox test, copy the salutation change to Production (keeping the approval notice) and set its `App` version to `3.4.0`.
+- The salutation change was checked in both files in headless Chrome: 297 checks passed on each, over 11 email types, the five templates in four layouts each, about 35 greetings, and the save, push, build and approve payloads. It has not yet been tested in the live app or in a real email.
 
 ### v3.3
 

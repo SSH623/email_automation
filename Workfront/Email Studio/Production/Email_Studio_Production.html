@@ -1104,11 +1104,6 @@ html.is-fullscreen .display-mode-button .icon-collapse {
   display:block;
   border:0
 }
-.promo-greeting,.post-event-greeting {
-  margin-bottom:8px;
-  font-size:13px;
-  line-height:20px
-}
 .promo-copy,.post-event-copy {
   font-size:14px;
   line-height:20px
@@ -1166,9 +1161,6 @@ html.is-fullscreen .display-mode-button .icon-collapse {
   font-size:13px;
   line-height:20px;
   text-align:left
-}
-.operational-salutation {
-  margin-bottom:8px
 }
 .operational-paragraph {
   margin-bottom:8px
@@ -3052,7 +3044,7 @@ All emails in this brief have been confirmed and pushed to the brief.
     loadTiptap();
 
     const app = new App(
-      { name: "Tactic Email Studio", version: "3.3.0" },
+      { name: "Tactic Email Studio", version: "3.4.0" },
       { availableDisplayModes: ["inline", "fullscreen"] },
     );
 
@@ -3372,7 +3364,7 @@ All emails in this brief have been confirmed and pushed to the brief.
     }
 
     const CARD_EYEBROW_TOP_PADDING = 24;
-    const NO_BANNER_DATE_GREETING_GAP = 16;
+    const NO_BANNER_DATE_BODY_GAP = 16;
 
     const familyByType = {
       reminder_7d: {
@@ -3523,42 +3515,110 @@ All emails in this brief have been confirmed and pushed to the brief.
       return 2;
     }
 
-    // Splits a leading "Hi/Hello/Dear ..." greeting paragraph off the front of an HTML body fragment
-    // so it can be edited separately as the salutation; returns a default salutation if none is found.
-    function splitGreeting(html) {
-      const source = String(html || '');
-      const parser = new DOMParser();
-      const documentFragment = parser.parseFromString(source, 'text/html');
-      const firstElement = documentFragment.body.firstElementChild;
-      // Only the first line can be the greeting; lines after a <br> stay in the body.
-      const firstBreak = firstElement ? firstElement.querySelector('br') : null;
-      const firstLine = documentFragment.createRange();
-      if (firstElement) {
-        firstLine.selectNodeContents(firstElement);
-        if (firstBreak) firstLine.setEndBefore(firstBreak);
-      }
-      const firstText = firstLine.toString().trim();
-      const isGreeting = firstElement
-        && firstElement.tagName === 'P'
-        && /^(hi|hello|dear)\b/i.test(firstText);
+    // ---- No salutation in email content ----
+    // Marketo adds the salutation ("Hi Jane,") after the build, so the content must never carry one.
+    // A salutation is a line of a body paragraph that opens with a greeting word, with or without a
+    // name. It can sit anywhere, for example under the "You're confirmed!" heading.
+    const SALUTATION_NAME = '(?:\\{\\{[^}]*\\}\\}|\\[[^\\]]*\\]|[^\\s,!?:;.、。，！：<>{}\\[\\]]+\\.?)';
+    // Greeting words. They count with a comma, colon or "!" after them, or alone on a short line.
+    const SALUTATION_WORDS = 'hi|hiya|hello|hey|howdy|dear|greetings|good (?:morning|afternoon|evening|day)'
+      + '|ciao|salve|buongiorno|buonasera|hola|buenos d[ií]as|buenas tardes|buenas noches'
+      + '|bonjour|bonsoir|salut|hallo|guten (?:morgen|tag|abend)|moin|servus|gr[uü](?:ß|ss) gott'
+      + '|ol[aá]|oi|bom dia|boa tarde|boa noite|goedemorgen|goedemiddag|goedendag|goedenavond'
+      + '|hej|hei|merhaba|cześć|dzień dobry|ahoj|привет|здравствуйте|добрый день|שלום|היי|הי|مرحبا|مرحبًا|أهلا';
+    // "Dear" in other languages. These are ordinary words too, so they count only with a name and a
+    // comma, colon or "!" after it. "Liebe Grüße," and "Beste Grüße," are sign-offs and are kept.
+    const SALUTATION_DEAR_WORDS = 'estimad[oa]s?|querid[oa]s?|apreciad[oa]s?|cher|chère|chers|chères'
+      + '|sehr geehrte[rsn]?|liebe[rs]?|geachte|beste|car[oai]|gentil[ei]|prezad[oa]s?'
+      + '|kära|kære|kjære|sayın|уважаем(?:ый|ая|ые)|عزيزي|عزيزتي';
+    const SALUTATION_PATTERNS = [
+      // "Hi", "Hi there,", "Hi Jane Doe" as a whole line
+      new RegExp('^(?:' + SALUTATION_WORDS + ')(?:\\s+' + SALUTATION_NAME + '){0,2}\\s*[,!:.]*$', 'iu'),
+      // "Hi, Jane," as a whole line
+      new RegExp('^(?:' + SALUTATION_WORDS + '),(?:\\s+' + SALUTATION_NAME + '){1,2}\\s*[,:]$', 'iu'),
+      // "Hi Jane, thanks for registering." and longer names that end with a comma, colon, "!" or dash
+      new RegExp('^(?:' + SALUTATION_WORDS + ')(?:\\s+' + SALUTATION_NAME + '){0,5}(?:\\s*[,!:]+(?=\\s|$)|\\s+[-–—](?=\\s))\\s*', 'iu'),
+      new RegExp('^(?:' + SALUTATION_DEAR_WORDS + ')(?!\\s+gr[uü](?:ß|ss))(?:\\s+' + SALUTATION_NAME + '){1,5}\\s*[,!:]+(?=\\s|$)\\s*', 'iu'),
+      // A name token alone on its line: "{{lead.First Name}},"
+      /^\{\{[^}]*name[^}]*\}\}\s*[,!:]*$/iu,
+      // Japanese, Chinese and Korean
+      /^(?:こんにちは|こんばんは|おはようございます|拝啓|你好|您好|大家好|안녕하세요|안녕하십니까)(?:[、,，]?\s*[^\s、。，！：,!:.]{1,20}(?:様|さま|さん|先生|女士|님))?\s*(?:[、。，！：,!:.]+\s*|\s+|$)/u,
+      /^(?:尊敬的|亲爱的|親愛的)[^、。，！：,!:.]{1,20}[，：！,:!]+\s*/u,
+      /^(?:[^\s、。，！：,!:.]{1,20}(?:\s[^\s、。，！：,!:.]{1,20})?(?:様|さま)|皆様|皆さま|各位)\s*[、。，：,:]*$/u,
+    ];
 
-      if (!isGreeting) {
-        return {
-          salutation: '',
-          bodyHtml: source,
+    // How many characters at the start of a line are a salutation (0 when there is none).
+    function salutationLength(text) {
+      const lead = text.length - text.trimStart().length;
+      const line = text.slice(lead).replace(/ /g, ' ');
+      for (const pattern of SALUTATION_PATTERNS) {
+        const match = pattern.exec(line);
+        if (match) return lead + match[0].length;
+      }
+      return 0;
+    }
+
+    // Removes every salutation from parsed body HTML, in place. A line that is only a salutation goes
+    // with its line break; in "Hi Jane, thanks for coming." only "Hi Jane, " goes and the rest starts
+    // with a capital letter. Lists and tables are left alone.
+    function stripSalutations(root) {
+      const isBlankParagraph = (node) => Boolean(node) && node.nodeName === 'P'
+        && !node.textContent.replace(/ /g, ' ').trim();
+
+      Array.from(root.querySelectorAll('p')).concat(root).forEach((block) => {
+        if (block !== root && block.closest('li, table')) return;
+
+        // The block's lines: text nodes cut at each <br>. Loose text in the root counts as well.
+        const lines = [{ nodes: [], end: null }];
+        const visit = (node) => {
+          if (node.nodeType === Node.TEXT_NODE) {
+            lines[lines.length - 1].nodes.push(node);
+          } else if (node.nodeName === 'BR') {
+            lines[lines.length - 1].end = node;
+            lines.push({ nodes: [], end: null });
+          } else if (['P', 'UL', 'OL', 'TABLE'].includes(node.nodeName)) {
+            lines.push({ nodes: [], end: null });
+          } else {
+            Array.from(node.childNodes).forEach(visit);
+          }
         };
-      }
+        Array.from(block.childNodes).forEach(visit);
 
-      if (firstBreak) {
-        firstLine.deleteContents();
-        firstBreak.remove();
-      } else {
-        firstElement.remove();
-      }
-      return {
-        salutation: firstText,
-        bodyHtml: documentFragment.body.innerHTML,
-      };
+        let stripped = false;
+        lines.forEach((line) => {
+          const text = line.nodes.map((node) => node.data).join('');
+          let left = salutationLength(text);
+          if (!left) return;
+          stripped = true;
+          const hasRest = Boolean(text.slice(left).trim());
+          line.nodes.forEach((node) => {
+            const cut = Math.min(left, node.data.length);
+            node.data = node.data.slice(cut);
+            left -= cut;
+          });
+          if (hasRest) {
+            const first = line.nodes.find((node) => node.data.trim());
+            first.data = first.data.trimStart().replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
+            return;
+          }
+          // Nothing else on the line: drop its line break and any blank lines right after it.
+          let next = line.end;
+          while (next && (next.nodeName === 'BR' || (next.nodeType === Node.TEXT_NODE && !next.data.trim()))) {
+            const following = next.nextSibling;
+            next.remove();
+            next = following;
+          }
+        });
+
+        if (!stripped) return;
+        block.querySelectorAll('a, b, em, i, s, span, strong, u').forEach((element) => {
+          if (!element.textContent && !element.querySelector('br')) element.remove();
+        });
+        if (isBlankParagraph(block)) {
+          while (isBlankParagraph(block.nextElementSibling)) block.nextElementSibling.remove();
+          block.remove();
+        }
+      });
     }
 
     // Returns the first available template for a render family (pre-event/post-event), or a hardcoded
@@ -3570,13 +3630,12 @@ All emails in this brief have been confirmed and pushed to the brief.
     }
 
     // Converts a raw email brief row (as returned by the MCP tools) into the richer internal email
-    // object the editor works with: derives family/labels, splits out the greeting, builds subject and
+    // object the editor works with: derives family/labels, builds subject and
     // preheader option lists, sets defaults for template/layout/banner, and seeds the editable `tokens` map.
     function normalizeEmail(raw) {
       raw = decodeRowText(raw);
       const emailType = canonicalEmailType(raw.email_type);
       const family = familyForType(emailType);
-      const greeting = splitGreeting(raw.body_para_1);
       const id = 'email-' + emailKey(raw);
       const matchedLayout = layouts.find((item) => item.name === raw.layout || item.id === raw.layout);
 
@@ -3611,8 +3670,7 @@ All emails in this brief have been confirmed and pushed to the brief.
         bannerUploadInFlight: false,
         bannerUploadToken: null,
 
-        salutation: raw.recipient_greeting || greeting.salutation,
-        bodyPara1: normalizeBodyFragment(greeting.bodyHtml),
+        bodyPara1: normalizeBodyFragment(raw.body_para_1 || ''),
         bodyPara2: normalizeBodyFragment(raw.body_para_2 || ''),
         bodyPara3: normalizeBodyFragment(raw.body_para_3 || ''),
         eyebrow: raw.eyebrow || '',
@@ -3643,7 +3701,6 @@ All emails in this brief have been confirmed and pushed to the brief.
       };
 
       email.tokens = {
-        recipient_greeting: email.salutation,
         body_para_1: email.bodyPara1,
         body_para_2: email.bodyPara2,
         body_para_3: email.bodyPara3,
@@ -3700,7 +3757,6 @@ All emails in this brief have been confirmed and pushed to the brief.
     }
 
     const previewTokenNames = {
-      salutation: 'recipient_greeting',
       bodyPara1: 'body_para_1',
       bodyPara2: 'body_para_2',
       bodyPara3: 'body_para_3',
@@ -3892,8 +3948,9 @@ All emails in this brief have been confirmed and pushed to the brief.
       const documentFragment = new DOMParser().parseFromString(html, 'text/html');
       unwrapListItemParagraphs(documentFragment.body);
       blockBreaksToParagraphs(documentFragment.body);
-      trimEdgeBlankLines(documentFragment.body);
       decodeTextNodes(documentFragment.body);
+      stripSalutations(documentFragment.body);
+      trimEdgeBlankLines(documentFragment.body);
 
       if (containsRtl(documentFragment.body.textContent)) {
         Array.from(documentFragment.body.children).forEach((element) => {
@@ -4134,7 +4191,7 @@ All emails in this brief have been confirmed and pushed to the brief.
       return body.innerHTML;
     }
 
-    // The same two conversions for the one-line plain text fields (greeting, title, CTA...).
+    // The same two conversions for the one-line plain text fields (title, CTA...).
     function rewritePlainText(text, mapChars) {
       const node = document.createTextNode(String(text || ''));
       rewriteRun([node], mapChars);
@@ -4203,6 +4260,10 @@ All emails in this brief have been confirmed and pushed to the brief.
     // email.tokens) and marks the email as having unsaved changes.
     function storePreviewValue(key, value) {
       const email = current();
+      if (richTextKeys.has(key)) {
+        // A typed, pasted or AI-written salutation is dropped here, so the preview shows what is sent.
+        value = normalizeBodyFragment(value);
+      }
       email[key] = value;
       email.tokens = email.tokens || {};
       email.tokens[previewTokenName(key)] = value;
@@ -4210,7 +4271,7 @@ All emails in this brief have been confirmed and pushed to the brief.
       noteProgress('settings', 'design', 'edit');
     }
 
-    // Builds the HTML for one clickable/editable field in the email preview (e.g. salutation, a body
+    // Builds the HTML for one clickable/editable field in the email preview (e.g. the title, a body
     // paragraph, the CTA text): renders the current value (as rich HTML or escaped plain text) inside a
     // div tagged with data attributes that bindPreviewEditors() uses to open the rich text editor modal.
     function edit(key, text, className, label = key, styleOverride = '') {
@@ -4725,7 +4786,7 @@ All emails in this brief have been confirmed and pushed to the brief.
     }
 
     // Reads the edited content back out of the rich editor modal's Tiptap instance (as sanitized HTML
-    // for rich fields, or plain text for the salutation/CTA), stores it on the current email, closes
+    // for rich fields, or plain text for the title/CTA), stores it on the current email, closes
     // the modal, and re-renders the preview.
     function confirmRichEditorModal() {
       if (!modalTarget || !modalTiptapEditor) {
@@ -4973,7 +5034,6 @@ All emails in this brief have been confirmed and pushed to the brief.
       const title = previewValue(email, 'eventTitle', email.headline || 'Build what is next with MongoDB');
       const eyebrow = previewValue(email, 'eyebrow', 'FEATURED UPDATE');
       const datetime = previewValue(email, 'eventDatetime', 'Explore the latest ideas, resources, and product news');
-      const salutation = previewValue(email, 'salutation', '');
       const paragraph1 = previewValue(email, 'bodyPara1', email.body || 'Discover practical guidance and product updates to help your team move from idea to production with confidence.');
       const paragraph2 = previewValue(email, 'bodyPara2', 'Explore the resources, examples, and expert perspectives selected for your next step.');
       const paragraph3 = previewValue(email, 'bodyPara3', 'We look forward to helping you build what is next.');
@@ -4982,11 +5042,11 @@ All emails in this brief have been confirmed and pushed to the brief.
       const isTextBanner = email.template === 'Promotional-Text-Header + CTA + Banner';
       const isCardLayout = card;
       const eyebrowTopPadding = isCardLayout ? CARD_EYEBROW_TOP_PADDING : 0;
-      const dateGreetingGap = (isCardLayout || isTextBanner) ? NO_BANNER_DATE_GREETING_GAP : 0;
+      const dateBodyGap = NO_BANNER_DATE_BODY_GAP;
       const imageMarkup = '<div class="promo-image-wrap full"><img class="promo-image" src="' + banner + '" alt="Event banner" loading="eager" decoding="async" referrerpolicy="no-referrer"></div>';
-      const header = edit('eyebrow', eyebrow, 'promo-module promo-eyebrow', 'Email eyebrow', eyebrowTopPadding ? 'margin-top:' + eyebrowTopPadding + 'px' : '') + edit('eventTitle', title, 'promo-module promo-title', 'Email title') + edit('eventDatetime', datetime, 'promo-module promo-datetime', 'Email date and time', dateGreetingGap ? 'margin-bottom:' + dateGreetingGap + 'px' : '');
+      const header = edit('eyebrow', eyebrow, 'promo-module promo-eyebrow', 'Email eyebrow', eyebrowTopPadding ? 'margin-top:' + eyebrowTopPadding + 'px' : '') + edit('eventTitle', title, 'promo-module promo-title', 'Email title') + edit('eventDatetime', datetime, 'promo-module promo-datetime', 'Email date and time', dateBodyGap ? 'margin-bottom:' + dateBodyGap + 'px' : '');
       const ctaMarkup = '<div class="promo-module promo-cta-wrap"><span class="promo-cta editable" contenteditable="false" data-modal-editable="true" data-edit="cta" role="textbox" aria-label="Email call to action">' + esc(cta) + '</span></div>';
-      const bodyCopy = edit('salutation', salutation, 'promo-module promo-greeting', 'Email salutation') + edit('bodyPara1', paragraph1, 'promo-module promo-copy first', 'Email paragraph 1') + edit('bodyPara2', paragraph2, 'promo-module promo-copy second', 'Email paragraph 2');
+      const bodyCopy = edit('bodyPara1', paragraph1, 'promo-module promo-copy first', 'Email paragraph 1') + edit('bodyPara2', paragraph2, 'promo-module promo-copy second', 'Email paragraph 2');
       const closing = edit('bodyPara3', paragraph3, 'promo-module promo-copy promo-final', 'Email paragraph 3');
       const body = bodyCopy + ctaMarkup + closing;
       let content;
@@ -5012,7 +5072,6 @@ All emails in this brief have been confirmed and pushed to the brief.
       const eyebrow = previewValue(email, 'eyebrow', 'EVENT RECAP');
       const headline = previewValue(email, 'eventTitle', email.headline || 'Keep the momentum going');
       const date = previewValue(email, 'eventDatetime', 'Your recording and next steps are ready');
-      const salutation = previewValue(email, 'salutation', '');
       const paragraph1 = previewValue(email, 'bodyPara1', email.body || 'Thanks for joining us. Find the recording, key resources, and the next recommended step in one place.');
       const paragraph2 = previewValue(email, 'bodyPara2', 'Revisit the highlights and explore the resources your team can use next.');
       const paragraph3 = previewValue(email, 'bodyPara3', 'We look forward to continuing the conversation.');
@@ -5020,23 +5079,22 @@ All emails in this brief have been confirmed and pushed to the brief.
       const hasBannerImage = isBannerRequired(email.template);
       const isCardLayout = card;
       const eyebrowTopPadding = isCardLayout ? CARD_EYEBROW_TOP_PADDING : 0;
-      const dateGreetingGap = isCardLayout && !hasBannerImage ? NO_BANNER_DATE_GREETING_GAP : 0;
+      const dateBodyGap = isCardLayout && !hasBannerImage ? NO_BANNER_DATE_BODY_GAP : 0;
       const image = '<div class="post-event-image-wrap"><img class="post-event-image" src="' + banner + '" alt="Event banner" loading="eager" decoding="async" referrerpolicy="no-referrer"></div>';
-      const content = edit('eyebrow', eyebrow, 'post-event-module post-event-eyebrow', 'Email eyebrow', eyebrowTopPadding ? 'margin-top:' + eyebrowTopPadding + 'px' : '') + edit('eventTitle', headline, 'post-event-module post-event-headline', 'Email title') + edit('eventDatetime', date, 'post-event-module post-event-date', 'Email date and time', dateGreetingGap ? 'margin-bottom:' + dateGreetingGap + 'px' : '') + image + edit('salutation', salutation, 'post-event-module post-event-greeting', 'Email salutation') + edit('bodyPara1', paragraph1, 'post-event-module post-event-copy first', 'Email paragraph 1') + edit('bodyPara2', paragraph2, 'post-event-module post-event-copy second', 'Email paragraph 2') + '<div class="post-event-cta-wrap"><span class="post-event-cta editable" contenteditable="false" data-modal-editable="true" data-edit="cta" role="textbox" aria-label="Email call to action">' + esc(cta) + '</span></div>' + edit('bodyPara3', paragraph3, 'post-event-module post-event-copy post-event-final', 'Email paragraph 3');
+      const content = edit('eyebrow', eyebrow, 'post-event-module post-event-eyebrow', 'Email eyebrow', eyebrowTopPadding ? 'margin-top:' + eyebrowTopPadding + 'px' : '') + edit('eventTitle', headline, 'post-event-module post-event-headline', 'Email title') + edit('eventDatetime', date, 'post-event-module post-event-date', 'Email date and time', dateBodyGap ? 'margin-bottom:' + dateBodyGap + 'px' : '') + image + edit('bodyPara1', paragraph1, 'post-event-module post-event-copy first', 'Email paragraph 1') + edit('bodyPara2', paragraph2, 'post-event-module post-event-copy second', 'Email paragraph 2') + '<div class="post-event-cta-wrap"><span class="post-event-cta editable" contenteditable="false" data-modal-editable="true" data-edit="cta" role="textbox" aria-label="Email call to action">' + esc(cta) + '</span></div>' + edit('bodyPara3', paragraph3, 'post-event-module post-event-copy post-event-final', 'Email paragraph 3');
 
       return '<div class="post-event-email ' + (grey ? 'post-grey' : 'post-white') + '"><div class="post-event-logo">' + emailLogoMarkup() + '</div><div class="' + (card ? 'post-event-card' : 'post-event-simple') + '">' + content + '</div></div>';
     }
 
     // Builds the preview HTML for the "Operational-Update" template (no banner/CTA — just a
-    // salutation and three body paragraphs) in the selected grey/white, card/simple layout.
+    // three body paragraphs) in the selected grey/white, card/simple layout.
     function renderOperationalPreview(email, layout) {
       const grey = layout.id.indexOf('gray') === 0;
       const card = layout.mode === 'card';
-      const salutation = previewValue(email, 'salutation', '');
       const paragraph1 = previewValue(email, 'bodyPara1', 'We are sharing a quick operational update to help your team stay aligned.');
       const paragraph2 = previewValue(email, 'bodyPara2', 'Review the details below, share them with the right stakeholders, and reach out if you need help planning your next step.');
       const paragraph3 = previewValue(email, 'bodyPara3', 'Thank you for partnering with MongoDB.');
-      const content = '<div class="operational-simple-body operational-copy">' + edit('salutation', salutation, 'operational-salutation', 'Email salutation') + edit('bodyPara1', paragraph1, 'operational-paragraph', 'Email paragraph 1') + edit('bodyPara2', paragraph2, 'operational-paragraph second', 'Email paragraph 2') + edit('bodyPara3', paragraph3, 'operational-paragraph third', 'Email paragraph 3') + '</div><div class="operational-bottom-space"></div>';
+      const content = '<div class="operational-simple-body operational-copy">' + edit('bodyPara1', paragraph1, 'operational-paragraph', 'Email paragraph 1') + edit('bodyPara2', paragraph2, 'operational-paragraph second', 'Email paragraph 2') + edit('bodyPara3', paragraph3, 'operational-paragraph third', 'Email paragraph 3') + '</div><div class="operational-bottom-space"></div>';
 
       return '<div class="operational-email ' + (grey ? 'op-grey' : 'op-white') + '"><div class="operational-logo-module">' + emailLogoMarkup() + '</div><div class="' + (card ? 'operational-card' : 'operational-simple-body') + '"><div class="operational-spacer"></div>' + content + '</div></div>';
     }
@@ -5284,7 +5342,7 @@ All emails in this brief have been confirmed and pushed to the brief.
     const AI_PARAGRAPH_FIELDS = {
       bodyPara1: {
         label: 'Paragraph 1',
-        context: 'Email body paragraph 1. The opening paragraph, right after the greeting. It introduces the main message of the email and why it matters to the reader.',
+        context: 'Email body paragraph 1. The opening paragraph. It introduces the main message of the email and why it matters to the reader.',
       },
       bodyPara2: {
         label: 'Paragraph 2',
@@ -5315,6 +5373,7 @@ All emails in this brief have been confirmed and pushed to the brief.
         '**3. KEEP EVERY LINK: THE SAME href VALUE, AND THE LINKED WORDS STAY INSIDE THE <a> TAG.**',
         '**4. RETURN HTML ONLY: THE IMPROVED PARAGRAPH AS HTML, WITH NO MARKDOWN, NO CODE FENCES, NO EXPLANATION AND NO FIELD LABEL.**',
         '**5. REPLY IN THE SAME LANGUAGE AS THE ORIGINAL TEXT. DO NOT TRANSLATE IT, EVEN IF THE INSTRUCTION FROM THE USER IS IN ANOTHER LANGUAGE.**',
+        '**6. DO NOT ADD A GREETING OR SALUTATION (FOR EXAMPLE "HI THERE,"). IT IS ADDED LATER.**',
         'Use this context to improve the wording, but do not include the field label or these instructions in the output.',
         '',
         'HTML to articulate:',
@@ -7346,17 +7405,11 @@ All emails in this brief have been confirmed and pushed to the brief.
       email.fromName = data.from_name || email.fromName;
       email.replyTo = data.reply_to_email_address || email.replyTo;
 
-      // Email_Repository has no greeting field: the greeting is saved as the first paragraph of
-      // body_para_1, so split it off again (older data sent recipient_greeting separately).
-      const greeting = data.recipient_greeting !== undefined && data.recipient_greeting !== null && data.recipient_greeting !== ''
-        ? { salutation: data.recipient_greeting, bodyHtml: data.body_para_1 || '' }
-        : splitGreeting(data.body_para_1 || '');
-      email.bodyPara1 = normalizeBodyFragment(greeting.bodyHtml);
+      email.bodyPara1 = normalizeBodyFragment(data.body_para_1 || '');
       email.bodyPara2 = normalizeBodyFragment(data.body_para_2 || '');
       email.bodyPara3 = normalizeBodyFragment(data.body_para_3 || '');
 
       email.eyebrow = data.eyebrow || email.eyebrow;
-      email.salutation = greeting.salutation || email.salutation;
       email.cta = data.cta_text || email.cta;
       email.ctaUrl = data.cta_url || email.ctaUrl;
       email.eventTitle = data.event_title || email.eventTitle;
@@ -7382,7 +7435,6 @@ All emails in this brief have been confirmed and pushed to the brief.
       email.taskName = data.task_name || email.taskName;
 
       email.tokens = {
-        recipient_greeting: email.salutation,
         body_para_1: email.bodyPara1,
         body_para_2: email.bodyPara2,
         body_para_3: email.bodyPara3,
@@ -7630,16 +7682,13 @@ All emails in this brief have been confirmed and pushed to the brief.
       return eventEmailBaselineRequest[emailType];
     }
 
-    // One email's content under its CA_/CW_ prefix. The salutation goes back in front of body
-    // paragraph 1 (event emails have no greeting field; loading splits it off again).
+    // One email's content under its CA_/CW_ prefix.
     function eventContentFields(email) {
       const prefix = eventContentPrefix(email);
-      const salutation = String(email.salutation || '').trim();
-      const para1 = normalizeBodyFragment(email.bodyPara1);
       return {
         [prefix + 'subject_line']: email.subject || '',
         [prefix + 'preheader_text']: email.preheader || '',
-        [prefix + 'body_para_1']: salutation ? '<p>' + esc(salutation) + '</p>' + para1 : para1,
+        [prefix + 'body_para_1']: normalizeBodyFragment(email.bodyPara1),
         [prefix + 'body_para_2']: normalizeBodyFragment(email.bodyPara2),
         [prefix + 'body_para_3']: normalizeBodyFragment(email.bodyPara3),
       };
@@ -7675,7 +7724,8 @@ All emails in this brief have been confirmed and pushed to the brief.
       // app (if any), then this email.
       ['CA_', 'CW_'].forEach((prefix) => {
         EVENT_CONTENT_FIELDS.forEach((field) => {
-          item[prefix + field] = pick(prefix + field, '');
+          const value = pick(prefix + field, '');
+          item[prefix + field] = value && field.startsWith('body_para_') ? normalizeBodyFragment(value) : value;
         });
       });
       const ownPrefix = eventContentPrefix(email);
@@ -7725,8 +7775,6 @@ All emails in this brief have been confirmed and pushed to the brief.
       const selectedLayout = layouts.find((item) => item.id === email.layout);
       const raw = email.rawEmail || {};
       const tacticId = tacticIdFromLink(tacticLink);
-      const salutation = String(email.salutation || '').trim();
-      const para1 = normalizeBodyFragment(email.bodyPara1);
       const schedule = state === 'approved' ? email.approvalSchedule : null;
 
       const item = {
@@ -7766,8 +7814,7 @@ All emails in this brief have been confirmed and pushed to the brief.
         eyebrow: email.eyebrow || '',
         event_name: email.eventTitle || '',
         event_datetime: email.eventDatetime || '',
-        // No greeting field: the salutation goes back in front of paragraph 1 (loading splits it off).
-        body_para_1: salutation ? '<p>' + esc(salutation) + '</p>' + para1 : para1,
+        body_para_1: normalizeBodyFragment(email.bodyPara1),
         body_para_2: normalizeBodyFragment(email.bodyPara2),
         body_para_3: normalizeBodyFragment(email.bodyPara3),
         cta_text: email.cta || '',
