@@ -1,12 +1,13 @@
 # Email Automation
 
-Email Automation is one project made of four Workato MCP apps. Together they cover the email campaign workflow, from picking a tactic to building and approving its emails. Tactic Selection and Brief Builder are **v1**, Email Studio is **v2.4**, and the Email Revision App is **v1.7** in Production. The new Workfront versions, in progress under `Workfront/`, are **Email_Studio** (Email Studio and the Email Revision App merged into one app; v3.4 in Production and Sandbox), **Brief Builder v2.1** (Sandbox only) and the **`tactic-email-studio` skill v1.3**.
+Email Automation is one project made of four Workato MCP apps. Together they cover the email campaign workflow, from picking a tactic to building and approving its emails. Tactic Selection and Brief Builder are **v1**, Email Studio is **v2.4**, and the Email Revision App is **v1.7** in Production. The new Workfront versions, in progress under `Workfront/`, are **Email_Studio** (Email Studio and the Email Revision App merged into one app; v3.5 in Production and Sandbox), **Brief Builder v2.1** (Sandbox only) and the **`tactic-email-studio` skill v1.3**.
 
 ## Latest changes (2026-12-16)
 
 | What | Version | In short |
 | --- | --- | --- |
 | **`tactic-email-studio` skill** | v1.3 | No email reaches Email Studio with a salutation ("Hi there,", "Dear Jane,", "Ciao"), whatever its type, language or source. Marketo adds it after the build. |
+| **Email_Studio (Workfront), Production and Sandbox** | v3.5 | Workfront tasks get readable names (`Pre Event Email 1`, `Reminder 7D`, `Cancellation Email`) through one background `batch_update_task_title` call when the studio opens. The Email task field shows the same name, linked to the task. Cards and Marketo names are unchanged. |
 | **Email_Studio (Workfront), Production and Sandbox** | v3.4 | The salutation field is removed and any salutation left in the body is stripped on load, edit, save, push, build and approve. No false empty line inside or after a field, Enter adds a single line break, text links are always `#00684A`. All templates. |
 | **Repository** | | Email Studio (Workfront) is split into `Production/` and `Sandbox/`, and the Wrike apps are under `Wrike/`. |
 
@@ -51,7 +52,7 @@ Details for each are in the changelogs below.
 | **Brief Builder** (Workfront) | The same screen, loading the saved brief from `Email_Utility` (`get_email_brief`) by Workfront tactic ID. Opened by the `tactic-email-studio` skill through `Email_Brief_Builder`. | v2.1, Sandbox, in progress |
 | **Email Studio** | Load saved email drafts for a tactic, edit and preview email content, and customize templates, layouts, rich text, calls to action, and banners. | v2.4 |
 | **Email Revision App** | Load one email for revision, edit and enhance its content, save drafts, push to the brief, build and approve it. | v1.7 |
-| **Email_Studio** (merge) | Email Studio and the Email Revision App in one app, loaded by the `tactic-email-studio` skill for create and edit alike. The content preview is unchanged from Email Studio. | v3.4, Production and Sandbox |
+| **Email_Studio** (merge) | Email Studio and the Email Revision App in one app, loaded by the `tactic-email-studio` skill for create and edit alike. The content preview is unchanged from Email Studio. | v3.5, Production and Sandbox |
 | **`tactic-email-studio` skill** | The Claude skill that runs the email flow: builds the brief (Brief Builder), writes or edits the emails and loads them into Email_Studio. | v1.3, in progress |
 
 ## Repository Layout
@@ -119,7 +120,7 @@ If an app loads from a new domain, add it to this table and to the app's allowed
 | Brief Builder (Workfront) | v2.1 | Sandbox only, in progress, in `Workfront/Brief Builder/`. Loads the brief with `Email_Utility` `get_email_brief` by `tactic_id`; eligibility from `number_of_email` or the email tasks in `task_list`; Enhance with AI through `Email_Utility`. The `App` version in the file is `2.1.0`. See the changelog below. |
 | Brief Builder | v1 | Initial release. Sandbox adds help text for the event fields (time zone, start time, end time, location, title) that Production does not have yet. |
 | Email Studio | v2.4 (Production), v2.5 (Sandbox) | v2.5, Sandbox only: double spaces, blank lines and bullets are kept in body paragraphs. v2.4: full-screen mode: an Expand button opens the app full screen in Claude, with settings on the left and Template and layout above the preview on the right. The compact chat view is unchanged. Production and Sandbox are identical. See the changelog below. |
-| Email_Studio (merge) | v3.4 | Production and Sandbox; the only difference is the "Email approved" notice, which only Production has. v3.4: no salutation field, salutations stripped from the body, field spacing, Enter as a line break, link color. Started from Email Studio v2.4. Loads from `Email_Repository` and the skill's payload (v3.2); `Email_Release` payload fixes, reminder process names and refresh after every save (v3.3). The `App` version in both files is `3.4.0`. Adds Enhance with AI, mandatory CTA URL UTMs and a read-only task link; removes Push All to Brief and task picking. Saves to `Email_Repository` (`stage`), releases through `Email_Release`, and activates confirmation and waitlist autoresponders instead of scheduling them. See the changelog below. |
+| Email_Studio (merge) | v3.5 | Production and Sandbox; the only difference is the "Email approved" notice, which only Production has. v3.5: readable Workfront task names, set by one background call on load. v3.4: no salutation field, salutations stripped from the body, field spacing, Enter as a line break, link color. Started from Email Studio v2.4. Loads from `Email_Repository` and the skill's payload (v3.2); `Email_Release` payload fixes, reminder process names and refresh after every save (v3.3). The `App` version in both files is `3.5.0`. Adds Enhance with AI, mandatory CTA URL UTMs and a read-only task link; removes Push All to Brief and task picking. Saves to `Email_Repository` (`stage`), releases through `Email_Release`, and activates confirmation and waitlist autoresponders instead of scheduling them. See the changelog below. |
 | `tactic-email-studio` skill | v1.3 | In `Workfront/tactic-email-studio/`. v1.3: no salutation is ever sent to Email Studio. v1.2: confirmation and waitlist emails skip tactic validation. v1.1: one skill again (`create/` and `edit/` are mode files, not skills). First versioned release; the version is also at the top of `SKILL.md`. See the changelog below. |
 | Email Revision App | v1.7 (Production), v1.8 (Sandbox) | v1.8, Sandbox only: double spaces and blank lines are kept in body paragraphs. v1.7: full-screen mode, the same as Email Studio v2.4. Loads one email for revision, with Enhance with AI on body paragraphs. Long or HTML tool errors are replaced by a short message. Saves through `Email_Brief_Schema` "Save_Revision". Single-email push only, and the CTA URL keeps its UTM parameters. Audience-secured or scheduled emails keep their received send date and banner, build against their own Marketo program, and pre-event/post-event ones also keep their template and layout. Production and Sandbox are identical. See the changelog below. |
 
@@ -128,6 +129,28 @@ When Sandbox changes are promoted to Production, bump the version here and add a
 ## Email_Studio (merge) Changelog
 
 Production is `Workfront/Email Studio/Production/Email_Studio_Production.html` and Sandbox is `Workfront/Email Studio/Sandbox/Email_Studio_Sandbox.html`. The app started as a copy of Email Studio v2.4 and merged with the Email Revision App. The `tactic-email-studio` skill in `Workfront/tactic-email-studio/` is the source of truth; the content preview must keep matching the Marketo email template and is not changed. Each push adds the next version here; commits between two pushes belong to the same version.
+
+### v3.5
+
+Committed 2026-12-16. `App` version in both files: `3.5.0`. Everything below is in Production and Sandbox.
+
+**Workfront task title**
+- Once the studio has loaded and opened, it makes one `Email_Utility` call with `process_name: "batch_update_task_title"` and `update`, a JSON string with every task to rename: `[{"ID":"<task_id>","name":"Pre Event Email 1"}, ...]`. `add_task` gives new tasks no proper name.
+- It runs in the background, once per load, and locks nothing. The response is only logged to the console; a failure shows nothing on screen, and the next load tries again.
+- Only tasks whose received name differs from the readable name are sent. When all of them match, no call is made.
+- Skipped for confirmation and waitlist, and for an email with no task.
+
+**Readable task names**
+- The task title and the Email task field use the same name, whatever `task_name` was received. The field still links to the Workfront task. Promotional emails carry their sequence: `Pre Event Email 2`, `Post Event Registrant Email 1`, `Post Event Attendee Email 1`, `Post Event No Show Email 1`. The others have no number: `Reminder 7D`, `Cancellation Email`, `Postponement Email`, `Know Before You Go Email`, `Last Minute Email`.
+- The email cards, and the `email_name` that is saved and sent to Marketo, are unchanged (`pre-event-2`).
+
+**Good to know**
+- Opening a tactic in the studio renames its tasks in Workfront, even if nobody saves or builds. A title typed by hand is replaced.
+- Two one-off emails of the same type in one tactic get the same task name, because they carry no number.
+- The `Email_Utility` recipe must support `batch_update_task_title` and return `process_flag` and `msg`. Until it does, the call fails silently and the rest of the app works as before.
+
+**Testing**
+- Checked in both files in headless Chrome with simulated tool responses: 87 checks on the rename, including saving and building while the call fails, throws, hangs or returns nothing, and the 297 checks from v3.4. Not yet tested with the real `batch_update_task_title` process.
 
 ### v3.4
 

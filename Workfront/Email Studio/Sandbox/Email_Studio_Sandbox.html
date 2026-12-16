@@ -3009,7 +3009,7 @@ All emails in this brief have been confirmed and pushed to the brief.
     loadTiptap();
 
     const app = new App(
-      { name: "Tactic Email Studio", version: "3.4.0" },
+      { name: "Tactic Email Studio", version: "3.5.0" },
       { availableDisplayModes: ["inline", "fullscreen"] },
     );
 
@@ -3466,6 +3466,39 @@ All emails in this brief have been confirmed and pushed to the brief.
         renderFamily: 'pre-event',
         displayLabel: emailType || 'Email',
       };
+    }
+
+    // The names given to the Workfront task and shown in the Email task field. Only promotional emails carry
+    // their sequence number, because a tactic has several of them.
+    const NUMBERED_EMAIL_NAMES = {
+      pre_event: 'Pre Event Email',
+      post_event_registrant: 'Post Event Registrant Email',
+      post_event_attendee: 'Post Event Attendee Email',
+      post_event_no_show: 'Post Event No Show Email',
+    };
+    const SINGLE_EMAIL_NAMES = {
+      cancellation: 'Cancellation Email',
+      event_cancelled: 'Cancellation Email',
+      event_cancellation: 'Cancellation Email',
+      postponement: 'Postponement Email',
+      event_postponed: 'Postponement Email',
+      event_postpone: 'Postponement Email',
+      event_postponement: 'Postponement Email',
+      last_min: 'Last Minute Email',
+      kbyg: 'Know Before You Go Email',
+    };
+
+    // The email's readable name: "Pre Event Email 2", "Reminder 7D", "Cancellation Email". Confirmation, waitlist and
+    // unknown types keep the email_name they arrived with. This is for the task only: email_name itself
+    // (pre-event-2) is shown on the cards, saved and sent to the build unchanged, because Marketo uses it.
+    function readableEmailName(email) {
+      const key = normalizeTypeKey(email.emailType);
+      if (NUMBERED_EMAIL_NAMES[key]) {
+        return [NUMBERED_EMAIL_NAMES[key], email.sequence].filter(Boolean).join(' ');
+      }
+      const reminder = /^reminder_(\d+)_?([a-z])[a-z]*$/.exec(key);
+      if (reminder) return 'Reminder ' + reminder[1] + reminder[2].toUpperCase();
+      return SINGLE_EMAIL_NAMES[key] || email.title || '';
     }
 
     // Display order of emails in the brief: confirmation-family emails first (cancellation, postpone,
@@ -6122,8 +6155,8 @@ All emails in this brief have been confirmed and pushed to the brief.
       }
     }
 
-    // Shows the current email's task: its name (or its ID when no name came with it) as a link that
-    // opens the Workfront task. Hidden for confirmation and waitlist emails, which have no task. An
+    // Shows the current email's task as a link that opens the Workfront task. The text is the email's
+    // readable name, which the task is renamed to on load, whatever task_name was received. Hidden for confirmation and waitlist emails, which have no task. An
     // email that should have a task but arrived without one shows a message to contact MOPs.
     function renderTaskControl(email) {
       const wrapper = document.querySelector('[data-field-wrapper="taskAssignment"]');
@@ -6138,7 +6171,7 @@ All emails in this brief have been confirmed and pushed to the brief.
       link.hidden = !href;
       missing.hidden = Boolean(href);
       if (href) {
-        const name = email.taskName || email.taskId;
+        const name = readableEmailName(email) || email.taskName || email.taskId;
         link.href = href;
         link.textContent = name;
         link.title = 'Open task in Workfront: ' + name;
@@ -7210,7 +7243,7 @@ All emails in this brief have been confirmed and pushed to the brief.
       return response;
     }
 
-    // Email_Utility is the one tool for banner_upload, enhance_with_ai and get_brief_tabs_name. Every call sends
+    // Email_Utility is the one tool for banner_upload, enhance_with_ai, get_brief_tabs_name and batch_update_task_title. Every call sends
     // process_name plus that process's own inputs. Every response has process_flag (true or "true" on
     // success, false or "false" on failure), a plain-language msg, and on success response_data
     // (an array of one object) holding the result fields.
@@ -8080,6 +8113,48 @@ All emails in this brief have been confirmed and pushed to the brief.
     }
 
     document.querySelector('[data-confirm]').addEventListener('click', () => pushToBrief());
+
+    // The tasks to rename, as { ID, name }: one per loaded email whose Workfront task doesn't have the
+    // email's readable name yet. Confirmation and waitlist emails have no task and are left out.
+    function taskTitleUpdates() {
+      const updates = new Map();
+      emails.forEach((email) => {
+        const id = String(email.taskId || '').trim();
+        const name = readableEmailName(email);
+        if (hasNoTask(email) || !id || !name || updates.has(id)) {
+          return;
+        }
+        const task = tacticTasks.find((item) => item && String(item.task_id || '').trim() === id);
+        const currentName = String((task && task.task_name) || email.taskName || '').trim();
+        if (currentName !== name) {
+          updates.set(id, { ID: id, name });
+        }
+      });
+      return Array.from(updates.values());
+    }
+
+    // Renames the tactic's Workfront tasks to their readable names in one call (Email_Utility, process_name
+    // "batch_update_task_title"), because add_task gives new tasks no proper name. "update" is a JSON string.
+    // Runs in the background once the studio is open. The response is only logged: a failure never shows on
+    // screen, and the next load tries again.
+    async function updateTaskTitles() {
+      const updates = taskTitleUpdates();
+      if (!updates.length) {
+        return;
+      }
+      const request = { process_name: 'batch_update_task_title', update: JSON.stringify(updates) };
+      try {
+        const result = await window.tacticEmailStudioApp.callServerTool({
+          name: EMAIL_UTILITY_TOOL,
+          arguments: request,
+        });
+        const response = parseUtilitiesResponse(result);
+        const failed = result?.isError || result?.error || !utilitySucceeded(response);
+        console[failed ? 'warn' : 'log']('[batch_update_task_title] ' + (failed ? 'failed' : 'done'), { request, response });
+      } catch (error) {
+        console.warn('[batch_update_task_title] failed', { request, error });
+      }
+    }
 
     // Handles clicking "Build Email": calls Email_Release (build_email_program, build_reminder_email or
     // build_event_program, see releaseProcessFor) for the
@@ -8970,6 +9045,7 @@ All emails in this brief have been confirmed and pushed to the brief.
 
       emailContentReady = true;
       revealStudio();
+      updateTaskTitles(); // not awaited: the studio is already usable
     });
 
     // Shows the load-error screen when the module script reports it couldn't prepare email content.
