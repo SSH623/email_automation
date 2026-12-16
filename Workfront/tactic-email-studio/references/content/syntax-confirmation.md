@@ -6,7 +6,7 @@ How the confirmation email's tokens are laid out. Used in Step 5 of [edit]/confi
 - fill a token that is blank or entirely a placeholder;
 - place drafted content from the requester (brief, another document or chat) into the right token.
 
-Never rewrite a value that is real content. Write generated text in the email's language ("Language" in [edit]/edit-mode.md). Event date, time and When/Where formats are in "When and Where lines" in [edit]/editor-parameters.md.
+Never rewrite a value that is real content, except to remove a salutation ("No salutation" in [studio]/references/shared/email-studio-load.md). Write generated text in the email's language ("Language" in [edit]/edit-mode.md). Event date, time and When/Where formats are in "When and Where lines" in [edit]/editor-parameters.md.
 
 ## Tokens
 
@@ -16,7 +16,7 @@ Never rewrite a value that is real content. Write generated text in the email's 
 | `CA_preheader_text` | Preheader | A short line pointing to the event details, for example `Here are your event details for {Event title}.` |
 | `email_from_name` | From name | `MongoDB` |
 | `email_reply_to_address` | Reply-to | `noreply@mongodb.com` |
-| `CA_body_para_1` | Heading and greeting | `<p><strong>You're confirmed!</strong></p><p>Hi there,</p>` |
+| `CA_body_para_1` | Heading, no salutation | `<p><strong>You're confirmed!</strong></p>` |
 | `CA_body_para_2` | Main message, then When and Where | `<p>Thanks for registering for {Event title}. We look forward to seeing you.</p><p><strong>When</strong>: {Event date and time}<br><strong>Where</strong>: {Location}</p>` |
 | `CA_body_para_3` | Add to calendar block | The HTML block from [studio]/scripts/calendar_links.py (see references/content/calendar-links.md) |
 

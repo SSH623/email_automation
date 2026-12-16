@@ -6,7 +6,7 @@ How the waitlist email's tokens are laid out. Used in Step 5 of [edit]/confirmat
 - fill a token that is blank or entirely a placeholder;
 - place drafted content from the requester (brief, another document or chat) into the right token.
 
-Never rewrite a value that is real content. Write generated text in the email's language ("Language" in [edit]/edit-mode.md). Event date, time and When/Where formats are in "When and Where lines" in [edit]/editor-parameters.md.
+Never rewrite a value that is real content, except to remove a salutation ("No salutation" in [studio]/references/shared/email-studio-load.md). Write generated text in the email's language ("Language" in [edit]/edit-mode.md). Event date, time and When/Where formats are in "When and Where lines" in [edit]/editor-parameters.md.
 
 ## Tokens
 
@@ -16,7 +16,7 @@ Never rewrite a value that is real content. Write generated text in the email's 
 | `CW_preheader_text` | Preheader | A short line about the registration status, for example `Your registration for {Event title} is pending approval.` |
 | `email_from_name` | From name | `MongoDB` |
 | `email_reply_to_address` | Reply-to | `noreply@mongodb.com` |
-| `CW_body_para_1` | Heading and greeting | `<p><strong>You're on the waitlist</strong></p><p>Hi there,</p>` |
+| `CW_body_para_1` | Heading, no salutation | `<p><strong>You're on the waitlist</strong></p>` |
 | `CW_body_para_2` | Main message, then When and Where | `<p>Your registration is currently Pending Approval for {Event title}.</p><p><strong>When</strong>: {Event date and time}<br><strong>Where</strong>: {Location}</p>` |
 | `CW_body_para_3` | Sign-off | `<p>Thanks,<br>The MongoDB Team</p>` |
 

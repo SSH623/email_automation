@@ -5,7 +5,7 @@ description: "Runs every MongoDB tactic email request end to end: build an email
 
 # Tactic Email Studio
 
-Version 1.2 (changelog: the repository README, "tactic-email-studio skill Changelog").
+Version 1.3 (changelog: the repository README, "tactic-email-studio skill Changelog").
 
 Requesters say what they want; this file finds the tactic and the emails, then sends each email to create mode (`create/create-mode.md`) or edit mode (`edit/edit-mode.md`). Names follow `references/shared/glossary.md` (it wins on any conflict, then this file).
 
@@ -49,6 +49,7 @@ A Workfront tactic link, a Workfront task link, a Google Doc brief, pasted email
 ## Rules that hold everywhere
 
 - Data decides create or edit. Verbs never do.
+- **No salutation ever reaches Email Studio** ("Hi there,", "Hello Jane,", "Dear…", "Ciao", any language, any email type, any source). Check every email before every load and remove it: `references/shared/email-studio-load.md` ("No salutation"). It wins over every "load as is" or "keep the wording" rule.
 - Wording, timing, reminders, dates, language, type check: `references/shared/modes-and-scope.md` ("Request wording rules", "Rules that hold for every email").
 - Tasks: only `references/shared/tasks.md` finds, consumes or creates tasks.
 - Never claim a result a tool didn't return. Never invent tools, fields, tasks or content. Never change task status, create peer-review tasks, or edit the brief or task comments.

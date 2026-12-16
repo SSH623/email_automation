@@ -60,6 +60,7 @@ This is the only successful payload shape for Email Studio (full rules in `[stud
 - `from_name` defaults to `MongoDB`.
 - `reply_to_email_address` defaults to `noreply@mongodb.com`.
 - `body_para_1`, `body_para_2`, and `body_para_3` are always HTML fragments. Use `<p>`, `<a href="...">`, `<strong>`, `<em>`, `<br>`, and `<ul><li>` as needed.
+- No body field contains a salutation, in any email or language (`[studio]/references/shared/email-studio-load.md`, "No salutation").
 - Convert Markdown links, bold, italics, and bullets to HTML. Never return Markdown in body fields.
 - `cta_url` contains the approved destination with required UTM parameters when a valid destination exists; otherwise use an empty string.
 - Reminder emails fill `body_para_1`, `body_para_2`, `body_para_3`, `cta_text`, `cta_url`, and `eyebrow` as defined in `[studio]/references/content/reminder-email-template.md`. `body_para_1` starts with the countdown heading. `event_title` keeps the real event name. For reminders, `cta_text`, `cta_url`, and `eyebrow` are empty strings.

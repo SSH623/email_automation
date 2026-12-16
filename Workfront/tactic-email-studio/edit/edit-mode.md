@@ -153,7 +153,7 @@ Do not continue, guess a program, or use a task program ID in its place. Task pr
 
 ### Editor is always the last tool
 
-All changes happen in Email Studio (`Tactic_Email_Studio`), which must be the last tool called of each load. Claude must not draft or apply edits outside this tool. After a successful launch, say one line saying what was loaded (for example `Loaded the waitlist email.`) and stop. A request with two loads (for example confirmation, then a reminder) runs them one after the other, confirmation first, each ending on its own load call and its own one line; the request ends after the last load. Do not request or report save confirmation, a change summary, review link, or post-launch result.
+All changes happen in Email Studio (`Tactic_Email_Studio`), which must be the last tool called of each load. Right before it, check every body token for a salutation and remove it ("No salutation" in [studio]/references/shared/email-studio-load.md). Claude must not draft or apply edits outside this tool. After a successful launch, say one line saying what was loaded (for example `Loaded the waitlist email.`) and stop. A request with two loads (for example confirmation, then a reminder) runs them one after the other, confirmation first, each ending on its own load call and its own one line; the request ends after the last load. Do not request or report save confirmation, a change summary, review link, or post-launch result.
 
 ### Brief link to the editor
 

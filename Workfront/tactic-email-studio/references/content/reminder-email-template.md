@@ -15,7 +15,7 @@ Every reminder email (7D, 3D, 1D, 1H and any other duration) follows this approv
 
 | Part of the layout | Field | Template | What changes |
 |---|---|---|---|
-| Countdown heading, greeting, and intro | `body_para_1` | `<p><strong>1 day to go!</strong></p><p>Hi there,</p><p>{Event title} is coming up! Here are the details.</p>` | The heading matches the reminder type (see the table above). {Event title} is the event name from the tactic title. |
+| Countdown heading and intro | `body_para_1` | `<p><strong>1 day to go!</strong></p><p>{Event title} is coming up! Here are the details.</p>` | The heading matches the reminder type (see the table above). {Event title} is the event name from the tactic title. |
 | When and Where | `body_para_2` | `<p><strong>When</strong>: {Start date} at {Start time} {Time zone}<br><strong>Where</strong>: {Location}</p>` | Values from context, exactly as confirmed. Use "Virtual" when a virtual event has no location. |
 | Sign-off and calendar links | `body_para_3` | `<p>We look forward to seeing you there!<br>The MongoDB Team</p>` followed by the Add to calendar snippet | The snippet from step 3a goes in unchanged, as the last item. |
 | Event name | `event_title` | `{Event title}` | The real event name, as in every other email. |
@@ -38,6 +38,7 @@ Every reminder email (7D, 3D, 1D, 1H and any other duration) follows this approv
 
 - Lightly tailor the intro and sign-off using context and the approved tone. For example, add a short clause on what the session covers. Keep the 1H reminder the shortest of the three.
 - Keep it short. A reminder is a logistics email, not a promotional pitch. Don't add paragraphs, bullets, speakers, offers, or claims.
+- Never add a salutation (`Hi there,`). Marketo adds it after the build.
 - Don't change the countdown heading, the When and Where values, or the calendar line.
 - Never use "TBC" placeholders. Missing details are collected in step 3a before writing.
 
@@ -51,7 +52,7 @@ Write the date and time so they're easy to read, in the event's time zone. For e
 {
   "event_title": "MongoDB AI Day",
   "subject_line_1": "Tomorrow! MongoDB AI Day",
-  "body_para_1": "<p><strong>1 day to go!</strong></p><p>Hi there,</p><p>MongoDB AI Day is coming up! Here are the details.</p>",
+  "body_para_1": "<p><strong>1 day to go!</strong></p><p>MongoDB AI Day is coming up! Here are the details.</p>",
   "body_para_2": "<p><strong>When</strong>: Friday, May 15, 2026 at 9:00 AM PT<br><strong>Where</strong>: Virtual</p>",
   "body_para_3": "<p>We look forward to seeing you there!<br>The MongoDB Team</p><p style=\"font-family:Arial,sans-serif;font-size:14px;line-height:20px;margin:0;\"><strong>Add to calendar:</strong> <a href=\"...\">Google</a> &nbsp;|&nbsp; <a href=\"...\">Outlook / Microsoft 365</a> &nbsp;|&nbsp; <a href=\"...\">Outlook.com</a> &nbsp;|&nbsp; <a href=\"...\">Yahoo</a></p>",
   "cta_text": "",

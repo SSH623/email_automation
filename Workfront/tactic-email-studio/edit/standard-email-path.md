@@ -124,15 +124,16 @@ Use the same sequence in `email_label` and `utm_content`. Both use the hyphen fo
 
 Build the full matching table before deciding the source. Do not ask a question whose answer is already known.
 
-- **Saved repository content (no email program yet):** don't ask the source question. Load the saved content as is, in mode edit; never regenerate it.
+- **Saved repository content (no email program yet):** don't ask the source question. Load the saved content as is (minus any salutation), in mode edit; never regenerate it.
 - **Matched email (has a task program ID):** the email already exists, so the content comes from the automation platform. Do not ask the source question, even when the brief also has a row for it. Follow "Automation-platform retrieval" below. Brief steps 3 and 4 are skipped for it unless the requester asked to use the brief.
 - **Brief-only email (in the brief, no matching program):** do not ask the source question. Load the brief content directly:
   - Retrieve the selected email's full content from the brief (see "Brief content retrieval" below) and fill every token from it.
-  - **Reminders, cancellation and postponement:** place the body by part per "Placing brief content" in [studio]/references/content/syntax-reminder.md (heading, greeting and intro in `body_para_1`; When and Where in `body_para_2`; sign-off then the Add to calendar block in `body_para_3`). Don't split evenly. Leave CTA text and eyebrow empty; the CTA URL follows "CTA URL" in editor-parameters.md.
+  - **Reminders, cancellation and postponement:** place the body by part per "Placing brief content" in [studio]/references/content/syntax-reminder.md (heading and intro in `body_para_1`; When and Where in `body_para_2`; sign-off then the Add to calendar block in `body_para_3`). Don't split evenly. Leave CTA text and eyebrow empty; the CTA URL follows "CTA URL" in editor-parameters.md.
   - **Pre-event and post-event:** split the email body evenly across `email_body_para_1`, `email_body_para_2` and `email_body_para_3`, keeping paragraphs whole and in order (for example, six brief paragraphs → two per token).
   - Fill `event_title`, `event_datetime` and, where the syntax has one, `eyebrow` per "Event fields and calendar links" in editor-parameters.md if the brief leaves them empty.
   - Fill other tokens in the email's syntax that the brief leaves empty per "What Claude may generate" in editor-parameters.md (for pre-event and post-event, for example a CTA text such as `Register now`). Never rewrite a value the brief does provide.
 - If the requester asked to use the brief, retrieve the selected email's full content (see "Brief content retrieval" below); for pre-event and post-event only, template/layout details come in Step 11. Do not restart resolution or ask them to select the tab/subject again.
+- **No salutation (every email, every source):** remove it from all three body tokens, and check again right before the load call ("No salutation" in [studio]/references/shared/email-studio-load.md).
 - **CTA URL (every email):** once the content is loaded from either source, choose the CTA URL per "CTA URL" in editor-parameters.md: the content's own CTA URL, then the event landing page (`event_link` in `result.tactic_details[0]`) from the Step 1 lookup, then the default `https://www.mongodb.com` (UTMs appended to the last two). Step 9 uses it in the calendar description.
 
 ### Brief content retrieval

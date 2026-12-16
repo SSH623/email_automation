@@ -110,7 +110,7 @@ Run for every email in scope, after identification, and after reading the tactic
 | What exists | Mode | Content comes from |
 |---|---|---|
 | The task has an `email_program_id` (the email is already built; no repository row is needed), or a repository row has one | **edit** | `Email_Utility` `get_email_program_content` with `email_program_id` |
-| A repository row exists without an `email_program_id` (saved but not pushed) | **edit** | The saved repository content, loaded as is. Never regenerate it |
+| A repository row exists without an `email_program_id` (saved but not pushed) | **edit** | The saved repository content, loaded as is (minus any salutation). Never regenerate it |
 | Brief content for this email exists (a row in the brief tab, or pasted text), nothing in the repository or platform | **edit** (load existing content) | Ask once: `Load it from the brief?` (nothing is saved yet). On yes, map the loose text to the tokens for the email type and fill the gaps per the syntax rules. Don't run the composer. On no, plain create |
 | Nothing anywhere | **create** | Composed by the skill ([create]/create-mode.md), or written from the requester's details for the one-off types |
 
@@ -175,6 +175,7 @@ After a postponement email is built (new date confirmed), check the other emails
 - **Email launch date:** always `email_launch_date`. If a live tool still uses `due_date`, `email_due_date` or `send_date`, use that name for that call only.
 - **Older field names:** when a live tool uses an older name, use the glossary mapping for that call only.
 - **Type check:** verify the email type against its content before using it (`references/shared/modes-and-scope.md`).
+- **No salutation:** never in any body token of any email, whatever the source. Checked and removed before every load (references/shared/email-studio-load.md, "No salutation").
 - **Dates never block** (create rule B). Reminder dates depend on the mode: **create** shifts a weekend date to the preceding Friday and drops a reminder whose date has passed; **edit** never shifts, drops or changes the date (the task's own `email_launch_date` is kept as is).
 - **Never claim a result a tool didn't return.** Never invent tools, fields, tasks or content.
 - **Never change task status, create peer-review tasks, or edit the brief or task comments.**

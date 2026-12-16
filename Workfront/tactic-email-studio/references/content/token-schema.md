@@ -36,6 +36,7 @@ This file is the content-token mapping guide. It explains how the copywriter's c
 - Subject options belong in `subject_line_1`, `subject_line_2`, and `subject_line_3`.
 - Preheader options belong in `preheader_text_1`, `preheader_text_2`, and `preheader_text_3`.
 - `body_para_1`, `body_para_2`, and `body_para_3` are always HTML content tokens. Map the first three ordered email body sections to these fields; consolidate additional email body material in order when necessary. Use `<p>` for paragraphs, `<a href="...">` for hyperlinks, `<strong>` for bold, `<em>` for italics, and `<ul><li>` for bullet points. Do not use Markdown or full-document wrappers.
+- No body token holds a salutation (`Hi there,`, `Dear Jane,`). Marketo adds it after the build; remove it from any copy before mapping ("No salutation" in `references/shared/email-studio-load.md`).
 - `cta_url` may contain UTM parameters only when a valid CTA destination exists.
 - For reminder emails, `body_para_1` starts with the countdown heading (for example, `1 day to go!`) and `body_para_3` ends with the Add to calendar snippet; see `references/content/reminder-email-template.md`. `event_title` keeps the real event name. This is an approved use, not a conflicting definition.
 - `utm_source` and `utm_medium` are fixed values: `marketo` and `email`.

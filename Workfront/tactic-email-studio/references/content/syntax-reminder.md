@@ -6,7 +6,7 @@ How reminder tokens are laid out. Reminders run on the standard path ([edit]/sta
 - fill a token that is blank or a placeholder;
 - check, and if needed rebuild, the Add to calendar block in `body_para_3`.
 
-Never rewrite a value that is real content. Write generated text in the email's language ("Language" in [edit]/edit-mode.md). Event date, time and When/Where formats are in "When and Where lines" in [edit]/editor-parameters.md. Never write `TBC`.
+Never rewrite a value that is real content, except to remove a salutation ("No salutation" in [studio]/references/shared/email-studio-load.md). Write generated text in the email's language ("Language" in [edit]/edit-mode.md). Event date, time and When/Where formats are in "When and Where lines" in [edit]/editor-parameters.md. Never write `TBC`.
 
 ## Cancellation, postponement, know before you go and last-minute change
 
@@ -38,7 +38,7 @@ Preheader, only when blank: a short line pointing to the event details, for exam
 
 | Token | Holds | Default when blank |
 |---|---|---|
-| `body_para_1` | Countdown heading, greeting, intro | `<p><strong>{Countdown heading}</strong></p><p>Hi there,</p><p>{Event title} is coming up! Here are the details.</p>` |
+| `body_para_1` | Countdown heading, intro (no salutation) | `<p><strong>{Countdown heading}</strong></p><p>{Event title} is coming up! Here are the details.</p>` |
 | `body_para_2` | When and Where | `<p><strong>When</strong>: {Event date and time}<br><strong>Where</strong>: {Location}</p>` |
 | `body_para_3` | Sign-off, then the Add to calendar block (always last) | `<p>We look forward to seeing you there!<br>The MongoDB Team</p>` followed by the calendar block |
 | `event_title` | The real event name | Event title |
@@ -62,4 +62,4 @@ Build the calendar description first ("Calendar description" in [edit]/editor-pa
 
 ## Placing brief content
 
-When a reminder exists only in the brief, place its content by part, not by splitting it evenly: heading, greeting and intro in `body_para_1`; When and Where in `body_para_2`; sign-off in `body_para_3`, then the calendar block. Fill any part the brief leaves out from the defaults above.
+When a reminder exists only in the brief, place its content by part, not by splitting it evenly: heading and intro in `body_para_1` (leave out any salutation); When and Where in `body_para_2`; sign-off in `body_para_3`, then the calendar block. Fill any part the brief leaves out from the defaults above.

@@ -36,6 +36,24 @@ No locks and no 24-hour check are computed. Pass the task flags exactly as retur
 
 Every email object carries every field in the table above, in create and edit alike: `mode`, `email_program_id`, `email_scheduled`, `audience_secured`, `schedule_time`, `schedule_time_zone`, `is_recipient_time_zone`, brief and tab details. Never omit or hide a field because the mode is create, or because it looks irrelevant. Set the value (create defaults, or the task's fresh values) and send it. Email Studio decides what to show or lock.
 
+## No salutation (strict, every email)
+
+Marketo adds the salutation after the build, so the content must never carry one. This covers every email type, create and edit, in any language, whatever the source: composed copy, the copywriter's output, the brief, pasted text, saved repository content and automation platform content. It wins over every rule that says to load content as is, keep the wording or not rewrite real content.
+
+- **Never write one** in `body_para_1`, `body_para_2` or `body_para_3`, and never send it in another field (no `recipient_greeting`, no `email_recipient_greeting`).
+- **What counts:** a line that greets the reader, with or without a name or name token: `Hi`, `Hi there,`, `Hello Jane,`, `Hey`, `Dear Dr. Doe:`, `Good morning,`, `Greetings,`, `Ciao`, `Hola`, `Bonjour`, `Hallo`, `Sehr geehrte Frau Müller,`, `Olá`, `こんにちは`, `田中様`, `您好`, `안녕하세요`, `Hi {{lead.First Name}},`, and the same in any other language.
+- **What doesn't count:** headings (`You're confirmed!`, `1 day to go!`), `Welcome to {Event title}`, and sign-offs (`Thanks,<br>The MongoDB Team`). Keep them.
+
+**Check right before every load**, as the last thing done to the payload, for every email in it:
+
+1. Read every line of `body_para_1`, `body_para_2` and `body_para_3`, not only the first. The salutation often sits under the heading.
+2. The line is only a salutation: remove the whole line with its `<p>` or `<br>`.
+3. The salutation opens a sentence: remove only the salutation and start the rest with a capital letter (`Hi Jane, thanks for registering.` becomes `Thanks for registering.`).
+4. Change nothing else. Don't move text between tokens to fill the space; a token left empty by this is sent empty (for confirmation and waitlist, `body_para_1` takes the heading from the syntax file).
+5. Don't call `Tactic_Email_Studio` while any salutation is left.
+
+Do it silently: never mention it, ask about it or stop for it. If the requester asks for a salutation, leave it out and say in one line: `The greeting is added automatically after the build.`
+
 ## Subject line and preheader options
 
 Email Studio shows one field or the 1, 2, 3 picker from the data itself: one filled value means one field, two or three mean the picker.
@@ -52,7 +70,7 @@ Email Studio shows one field or the 1, 2, 3 picker from the data itself: one fil
 
 ## Edit email
 
-Flags, `email_launch_date`, `schedule_time`, `schedule_time_zone` come from the task, always from the **fresh** task data of this request (`get_tactic_details`), never from the repository or any earlier copy. When the repository and the fresh task data disagree, the fresh task data wins. This holds for one email or several: for every loaded email that has a linked task, cross-check the flags against the fresh task data and apply those. Content comes from the source in references/shared/modes-and-scope.md ("Decide the mode per email"). Saved repository content is loaded as is.
+Flags, `email_launch_date`, `schedule_time`, `schedule_time_zone` come from the task, always from the **fresh** task data of this request (`get_tactic_details`), never from the repository or any earlier copy. When the repository and the fresh task data disagree, the fresh task data wins. This holds for one email or several: for every loaded email that has a linked task, cross-check the flags against the fresh task data and apply those. Content comes from the source in references/shared/modes-and-scope.md ("Decide the mode per email"). Saved repository content is loaded as is, minus any salutation ("No salutation" above).
 
 ## Which tool
 

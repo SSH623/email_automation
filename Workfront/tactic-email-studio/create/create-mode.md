@@ -194,7 +194,7 @@ Run after step 3 (the email plan, types and sequence are final) and before step 
 For these types in mode create (`[studio]/references/shared/modes-and-scope.md`) there is no composer run and no Glean retrieval: the composer is for promotional emails only.
 
 1. Take the facts from the tactic details, the brief and what the requester said (new date for a postponement, reason, venue changes, arrival details). Ask only for a fact that is required and missing (for a postponement, the new date and time), in one short message under rule A.
-2. Use the reminder layout (`[studio]/references/content/reminder-email-template.md`, `[studio]/references/content/syntax-reminder.md`): heading, greeting and intro in `body_para_1`; When and Where in `body_para_2`; sign-off and the Add to calendar block in `body_para_3`. CTA text and eyebrow empty; the CTA URL follows the CTA URL rule in `[edit]/editor-parameters.md`.
+2. Use the reminder layout (`[studio]/references/content/reminder-email-template.md`, `[studio]/references/content/syntax-reminder.md`): heading and intro in `body_para_1`, no salutation; When and Where in `body_para_2`; sign-off and the Add to calendar block in `body_para_3`. CTA text and eyebrow empty; the CTA URL follows the CTA URL rule in `[edit]/editor-parameters.md`.
 3. Write one subject line and one preheader in the email's language. Never invent product claims, dates or details.
 4. The email launch date is today for cancellation, postponement, know before you go and last minute (next weekday if today is a weekend), and the calculated date for a reminder.
 5. Run step 3a (calendar links) for these emails, using the new date for a postponement.
@@ -228,9 +228,9 @@ Generate exactly the planned emails. The final payload must match `output-contra
 - Use `utm_source: marketo` and `utm_medium: email`.
 - Include the calculated `email_launch_date` in every email object.
 - Build `utm_campaign` and `utm_content` from the normalized campaign rules.
-- Compile the copywriter's creative output into the exact final contract: map the first three ordered email body sections to `body_para_1`, `body_para_2`, and `body_para_3`, consolidate additional email body material into those fields when needed, and do not add creative-package fields to the final payload.
+- Compile the copywriter's creative output into the exact final contract: map the first three ordered email body sections to `body_para_1`, `body_para_2`, and `body_para_3`, consolidate additional email body material into those fields when needed, leave out any salutation the copywriter wrote, and do not add creative-package fields to the final payload.
 - Append UTM parameters to `cta_url` only when a valid CTA destination exists. Never add UTM parameters to calendar links.
-- Build each reminder email exactly as laid out in `[studio]/references/content/reminder-email-template.md`: `body_para_1` starts with the countdown heading (for example, `1 day to go!`) followed by the greeting and intro, When and Where go in `body_para_2`, and the sign-off followed by the Add to calendar snippet goes in `body_para_3` as its last part. `event_title` keeps the real event name, and `cta_text`, `cta_url`, and `eyebrow` are empty.
+- Build each reminder email exactly as laid out in `[studio]/references/content/reminder-email-template.md`: `body_para_1` starts with the countdown heading (for example, `1 day to go!`) followed by the intro, with no salutation, When and Where go in `body_para_2`, and the sign-off followed by the Add to calendar snippet goes in `body_para_3` as its last part. `event_title` keeps the real event name, and `cta_text`, `cta_url`, and `eyebrow` are empty.
 
 Always output `body_para_1`, `body_para_2`, and `body_para_3` as HTML fragments inside JSON strings. Preserve hyperlinks with `<a href="...">...</a>`, bold with `<strong>...</strong>`, italics with `<em>...</em>`, and bullets with `<ul><li>...</li></ul>`. Convert Markdown formatting to HTML. Never return Markdown in body fields or full-document wrappers such as `<html>`, `<head>`, or `<body>`.
 
@@ -258,11 +258,12 @@ Before loading Email Studio, verify:
 - Every `sequence` value is numeric, per email type, starts at 1 for the type, and has no gaps; labels such as `7D`, `3D`, `1D`, and `1H` appear only in the appropriate metadata fields.
 - No confirmation email is included. In a whole-set build the 7D, 3D and 1D reminders are included by default (minus any dropped or already existing), whatever the event vendor.
 - No task was created for a reminder that was dropped or skipped.
-- Existing emails (mode `edit`) were not regenerated; their saved content is loaded as is.
+- Existing emails (mode `edit`) were not regenerated; their saved content is loaded as is, minus any salutation.
 - Every reminder follows `[studio]/references/content/reminder-email-template.md`, and its `body_para_3` ends with the Add to calendar snippet, unless the rule D note says the links couldn't be added.
 - Every composed email has exactly three subject lines and three preheaders; every one-off or brief-sourced single value has one of each (`_1` only).
 - Every email carries `mode`, `email_program_id` and the flags with the right defaults.
 - Every body field is valid HTML with formatting preserved.
+- No body field of any email, composed or existing, contains a salutation. Remove any that is left before the load call (`[studio]/references/shared/email-studio-load.md`, "No salutation").
 - The payload contains exactly the fields in `output-contract.md`, including `tactic_link` at the top level when it was supplied as an input, and `scope`.
 - Every email has a `task_id` and `task_name` from step 3b, and no task is linked to two emails.
 - No obsolete token names, extra wrappers, or extra top-level keys exist.

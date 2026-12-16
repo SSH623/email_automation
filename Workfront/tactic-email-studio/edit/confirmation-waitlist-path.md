@@ -89,9 +89,10 @@ Event details come from the `marketo_programs` group of the Step 1 content respo
 Follow [studio]/references/content/syntax-confirmation.md or [studio]/references/content/syntax-waitlist.md for the requested email only. Never read the other family's `<P>_*` tokens.
 
 - **Source for each token:** the drafted content from Step 3 when there is one, otherwise the returned `<P>_*` token.
-- **Drafted content:** place it in the tokens the syntax defines (heading and greeting in `body_para_1`; main message and When/Where in `body_para_2`; `body_para_3` holds the calendar block for confirmation and the sign-off for waitlist). Keep the requester's wording. For a token the drafted content doesn't cover, keep the returned token if it is real content; otherwise fill it from the syntax.
+- **Drafted content:** place it in the tokens the syntax defines (heading in `body_para_1`; main message and When/Where in `body_para_2`; `body_para_3` holds the calendar block for confirmation and the sign-off for waitlist). Keep the requester's wording. For a token the drafted content doesn't cover, keep the returned token if it is real content; otherwise fill it from the syntax.
 - **Returned tokens:** keep real content as is. Where a token contains default placeholder text (for example `Event Title TBC`), replace only the placeholder with the confirmed event detail. Where a token is blank or entirely a placeholder, fill it from the syntax.
-- **Every token in the syntax gets a value; no token in the syntax is passed empty.** Tokens not in the syntax (CTA text, eyebrow, banner image) stay empty. The CTA URL is the exception: always pass the one chosen in Step 4.
+- **No salutation:** remove it from drafted content and returned tokens alike, wherever it sits ("No salutation" in [studio]/references/shared/email-studio-load.md). The returned default content usually has one under the heading. Check again right before the load call.
+- **Every token in the syntax gets a value; no token in the syntax is passed empty.** If removing the salutation empties `body_para_1`, fill it with the heading from the syntax. Tokens not in the syntax (CTA text, eyebrow, banner image) stay empty. The CTA URL is the exception: always pass the one chosen in Step 4.
 - Body values are HTML fragments, never Markdown or full HTML documents.
 
 ## 6. Launch the editor

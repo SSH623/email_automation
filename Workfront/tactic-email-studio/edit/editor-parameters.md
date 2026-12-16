@@ -78,7 +78,8 @@ Token names in the brief/platform map to live editor fields as below. Live field
 | `audience_secured`, `email_scheduled`, `schedule_time`, `schedule_time_zone`, `is_recipient_time_zone` | — | Passed exactly as the task returns them. No checks, no locks, no pop-ups | — |
 | `email_name` | — | Confirmation/waitlist: built from the tactic title ("Confirmation and waitlist values"). Standard: verified context | Standard: ask if required and unknown (Populate rule) |
 | `email_launch_date` | — | The email launch date. Standard path: a reminder's date is always calculated from the event start (the task's own date is ignored); every other email uses its task's email launch date; if the task has none, a cancellation, postponement, know before you go or last-minute change uses today's date ("Email launch date" under "Standard path values"). Confirmation and waitlist: verified context only | Otherwise ask if required and unknown (Populate rule) |
-| `email_state`, `email_locale`, `email_language`, `email_recipient_greeting` | — | Verified context only | No rule; ask if required and unknown (Populate rule) |
+| `email_state`, `email_locale`, `email_language` | — | Verified context only | No rule; ask if required and unknown (Populate rule) |
+| `email_recipient_greeting` | — | Never passed and never asked for: no salutation reaches Email Studio ([studio]/references/shared/email-studio-load.md, "No salutation") | — |
 
 ### `event_details`
 
