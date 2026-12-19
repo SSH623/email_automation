@@ -3006,7 +3006,7 @@ All emails in this brief have been confirmed and pushed to the brief.
     loadTiptap();
 
     const app = new App(
-      { name: "Tactic Email Studio", version: "3.6.0" },
+      { name: "Tactic Email Studio", version: "3.7.0" },
       { availableDisplayModes: ["inline", "fullscreen"] },
     );
 
@@ -3191,9 +3191,11 @@ All emails in this brief have been confirmed and pushed to the brief.
       return Boolean(email) && email.businessFamily === 'reminder';
     }
 
-    // Whether the email is audience secured or scheduled (flags from the skill's payload or the saved
-    // copy, true or "true"). Such an email keeps its current template and layout: the Template and
-    // layout options are hidden. Everything else works as usual.
+    // Whether the email is audience secured or scheduled (true or "true"). For emails that show the
+    // Template and layout options, audience_secured comes from the template_lock check (see
+    // checkTemplateLock), not from the skill's payload or the saved copy. Such an email keeps its
+    // current template and layout: the Template and layout options are hidden. Everything else works
+    // as usual.
     function isLockedByTaskFlags(email) {
       const raw = (email && email.rawEmail) || {};
       return flagValue(raw.audience_secured) || flagValue(raw.email_scheduled);
@@ -7832,6 +7834,8 @@ All emails in this brief have been confirmed and pushed to the brief.
         return saveEventEmailState(email, state);
       }
 
+      await checkTemplateLock(email);
+
       const payloadSnapshot = buildEmailProgramSaveRequest(email, state);
       if (!payloadSnapshot.tactic_id) {
         throw new Error('Tactic id is missing');
@@ -8099,6 +8103,69 @@ All emails in this brief have been confirmed and pushed to the brief.
     }
 
     document.querySelector('[data-confirm]').addEventListener('click', () => pushToBrief());
+
+    // ---- Template lock: Email_Utility, process_name "template_lock" ----
+    // Asks whether an email's Workfront task has its audience secured, one task at a time (task_id of
+    // that email). process_flag true means locked: the email is treated as audience secured, so the
+    // Template and layout options are hidden. Anything else (false, or a failed call) means not
+    // locked. The answer replaces audience_secured from the skill's payload and the saved copy.
+    // Checked for every email on the first load, and again before each save of that email (Save
+    // draft, and the saves after Push to brief, Build and Approve). Reminder-family emails
+    // (reminders, confirmation, waitlist, cancellation, ...) never show those options and are not checked.
+    const TEMPLATE_LOCK_PROCESS_NAME = 'template_lock';
+    const templateLocks = new Map(); // task_id -> true (locked) / false
+
+    // Whether an email of this type shows the Template and layout options, so needs the check.
+    function checksTemplateLock(emailType) {
+      return familyForType(canonicalEmailType(emailType)).businessFamily !== 'reminder';
+    }
+
+    // Calls template_lock for one task and records the answer. Never throws.
+    async function fetchTemplateLock(taskId) {
+      const id = String(taskId || '').trim();
+      if (!id) {
+        return false;
+      }
+      const request = { process_name: TEMPLATE_LOCK_PROCESS_NAME, task_id: id };
+      let locked = false;
+      try {
+        const result = await window.tacticEmailStudioApp.callServerTool({
+          name: EMAIL_UTILITY_TOOL,
+          arguments: request,
+        });
+        const response = parseUtilitiesResponse(result);
+        locked = !result?.isError && !result?.error && utilitySucceeded(response);
+        console.info('[template_lock] ' + (locked ? 'locked' : 'not locked'), { request, response });
+      } catch (error) {
+        console.warn('[template_lock] failed, treated as not locked', { request, error });
+      }
+      templateLocks.set(id, locked);
+      return locked;
+    }
+
+    // A row with audience_secured set from the template_lock answer for its task, when there is one.
+    function withTemplateLock(row) {
+      const id = String((row && row.task_id) || '').trim();
+      return id && templateLocks.has(id) ? { ...row, audience_secured: templateLocks.get(id) } : row;
+    }
+
+    // First load: checks every task of the emails that show the Template and layout options, in parallel.
+    async function checkTemplateLocksOnLoad(rows) {
+      const ids = new Set(rows
+        .filter((row) => row && checksTemplateLock(row.email_type))
+        .map((row) => String(row.task_id || '').trim())
+        .filter(Boolean));
+      await Promise.all(Array.from(ids).map(fetchTemplateLock));
+    }
+
+    // Before a save: checks this email's task again and puts the answer on the email.
+    async function checkTemplateLock(email) {
+      if (!email || isReminderEmail(email) || !email.taskId) {
+        return;
+      }
+      const locked = await fetchTemplateLock(email.taskId);
+      email.rawEmail = { ...(email.rawEmail || {}), audience_secured: locked };
+    }
 
     // The tasks to rename, as { ID, name }: one per loaded email whose Workfront task doesn't have the
     // email's readable name yet. Confirmation and waitlist emails have no task and are left out.
@@ -8862,12 +8929,12 @@ All emails in this brief have been confirmed and pushed to the brief.
         });
         Object.assign(fresh, taskDataFor({ task_id: fresh.task_id || row.task_id }));
         if (fresh.email_launch_date) fresh.due_date = fresh.email_launch_date;
-        return { ...row, ...fresh };
+        return withTemplateLock({ ...row, ...fresh });
       };
 
       if (!payloadEmails.length) {
         const rows = Array.from(variantsByEmail.values()).map((group) => {
-          const flags = { ...group[0], ...taskDataFor(group[0]) };
+          const flags = withTemplateLock({ ...group[0], ...taskDataFor(group[0]) });
           return withTaskData(versionToLoad(group, flags), null);
         });
         return { variantsByEmail, rows };
@@ -8878,7 +8945,7 @@ All emails in this brief have been confirmed and pushed to the brief.
         if (!saved || !saved[0]) {
           return withTaskData(programRowToAppRow(item), item);
         }
-        const flags = { ...saved[0], ...item, ...taskDataFor({ task_id: item.task_id || saved[0].task_id }) };
+        const flags = withTemplateLock({ ...saved[0], ...item, ...taskDataFor({ task_id: item.task_id || saved[0].task_id }) });
         return withTaskData(versionToLoad(saved, flags), item);
       });
       return { variantsByEmail, rows };
@@ -9006,6 +9073,9 @@ All emails in this brief have been confirmed and pushed to the brief.
         return;
       }
 
+      // The template_lock answers decide audience_secured, which also decides which saved version
+      // of an email loads, so the rows are picked again once the checks are back.
+      await checkTemplateLocksOnLoad(rowsToShow(savedRows).rows);
       const { variantsByEmail, rows } = rowsToShow(savedRows);
 
       const sortedRows = rows
