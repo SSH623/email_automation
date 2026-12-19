@@ -1076,24 +1076,26 @@ html.is-fullscreen .display-mode-button .icon-collapse {
   display:block;
   border:0
 }
+/* Body paragraphs and CTA follow the Marketo templates: 16px text, and 24px between consecutive
+   body/CTA items (a body cell's padding plus the template's spacer module or the CTA cell's 16px). */
 .promo-copy,.post-event-copy {
-  font-size:14px;
+  font-size:16px;
   line-height:20px
 }
 .promo-copy.first,.post-event-copy.first {
-  margin-bottom:8px
+  margin-bottom:24px
 }
 .promo-copy.second,.post-event-copy.second {
-  margin-bottom:0
+  margin-bottom:8px
 }
-.promo-copy.second + .promo-cta-wrap,.post-event-copy.second + .post-event-cta-wrap {
-  margin-top:8px
+.promo-copy.second + .promo-final {
+  margin-top:16px
 }
 .promo-cta-wrap,.post-event-cta-wrap {
   display:flex;
   justify-content:flex-start;
   align-items:center;
-  padding:0 33px;
+  padding:16px 33px;
   text-align:left
 }
 .promo-cta,.post-event-cta {
@@ -1102,7 +1104,7 @@ html.is-fullscreen .display-mode-button .icon-collapse {
   border:1px solid var(--artifact-email-green);
   border-radius:4px;
   color:var(--artifact-email-cta-text);
-  font-size:13px;
+  font-size:16px;
   line-height:14px;
   font-weight:400;
   text-decoration:none;
@@ -1111,6 +1113,9 @@ html.is-fullscreen .display-mode-button .icon-collapse {
 .promo-final,.post-event-final {
   margin-top:8px;
   margin-bottom:16px
+}
+.post-event-final {
+  margin-bottom:8px
 }
 .operational-logo {
   width:112px;
@@ -1130,18 +1135,18 @@ html.is-fullscreen .display-mode-button .icon-collapse {
 .operational-copy {
   font-family:Arial,sans-serif;
   color:var(--artifact-email-ink);
-  font-size:13px;
+  font-size:16px;
   line-height:20px;
   text-align:left
 }
 .operational-paragraph {
-  margin-bottom:8px
+  margin-bottom:24px
 }
 .operational-paragraph.second {
   margin-bottom:0
 }
 .operational-paragraph.third {
-  margin-top:8px;
+  margin-top:24px;
   margin-bottom:16px
 }
 .operational-bottom-space {
@@ -1159,15 +1164,17 @@ html.is-fullscreen .display-mode-button .icon-collapse {
 .editable:hover,.editable:focus {
   background:var(--artifact-mist)
 }
+/* The templates set p {margin:0} and leave lists at the browser default, so a field's paragraphs
+   sit line after line with no gap and its lists keep 1em above and below. */
 .rich-content p {
-  margin:0 0 8px
-}
-.rich-content p:last-child {
-  margin-bottom:0
+  margin:0
 }
 .rich-content ul,.rich-content ol {
-  margin:8px 0 16px;
-  padding-left:20px
+  margin:1em 0;
+  padding-left:40px
+}
+.rich-content li :is(ul,ol) {
+  margin:0
 }
 .rich-content ul,.rich-editor-input ul {
   list-style-type:disc
@@ -1176,14 +1183,7 @@ html.is-fullscreen .display-mode-button .icon-collapse {
   list-style-type:decimal
 }
 .rich-content li {
-  margin:0 0 4px
-}
-/* A list that ends a field adds no space below its last item. The second selector covers the open inline editor. */
-:is(.rich-content,.rich-content .ProseMirror) > :is(ul,ol):last-child,
-:is(.rich-content,.rich-content .ProseMirror) > :is(ul,ol):last-child > li:last-child,
-:is(.rich-content,.rich-content .ProseMirror) > :is(ul,ol):last-child > li:last-child > :is(ul,ol):last-child,
-:is(.rich-content,.rich-content .ProseMirror) > :is(ul,ol):last-child > li:last-child > :is(ul,ol):last-child > li:last-child {
-  margin-bottom:0
+  margin:0
 }
 .rich-editor-input [data-text-padding="1"],.rich-content [data-text-padding="1"] { padding-left:24px }
 .rich-editor-input [data-text-padding="2"],.rich-content [data-text-padding="2"] { padding-left:48px }
@@ -2171,10 +2171,7 @@ html[data-theme=dark] .guide-chip.is-blocker {
   margin:0
 }
 .email-preview .rich-content .ProseMirror p {
-  margin:0 0 8px
-}
-.email-preview .rich-content .ProseMirror p:last-child {
-  margin-bottom:0
+  margin:0
 }
 .pencil-layer,.inline-layer {
   position:absolute;
@@ -3009,7 +3006,7 @@ All emails in this brief have been confirmed and pushed to the brief.
     loadTiptap();
 
     const app = new App(
-      { name: "Tactic Email Studio", version: "3.5.0" },
+      { name: "Tactic Email Studio", version: "3.6.0" },
       { availableDisplayModes: ["inline", "fullscreen"] },
     );
 
@@ -3917,7 +3914,7 @@ All emails in this brief have been confirmed and pushed to the brief.
       while (isBlank(root.firstChild)) root.firstChild.remove();
       while (isBlank(root.lastChild)) root.lastChild.remove();
 
-      // Enter makes a <br> inside the paragraph, so blank lines can also sit at its start or end.
+      // Shift+Enter makes a <br> inside the paragraph, so blank lines can also sit at its start or end.
       const trimBreaks = (paragraph, edge, step) => {
         if (!paragraph || paragraph.nodeType !== Node.ELEMENT_NODE || paragraph.tagName !== 'P') return;
         for (;;) {
@@ -4139,14 +4136,22 @@ All emails in this brief have been confirmed and pushed to the brief.
 
     // Editor -> stored: extra spaces become non-breaking. The last space of a stretch between two words
     // stays a plain space so the line can still wrap there. A single space (or a single non-breaking
-    // space, as French uses before punctuation) is left as it is.
+    // space, as French uses before punctuation) is left as it is. Spaces at the start or end of a line
+    // (a paragraph, list item or a line ended by Shift+Enter) are dropped: they don't show in the email
+    // and would otherwise be saved as &nbsp; in the token.
     function protectChars(chars) {
-      return eachSpaceStretch(chars, (items, isEdge) => {
-        if (items.length === 1 && !isEdge) return;
+      const edgeSpaces = new Set();
+      eachSpaceStretch(chars, (items, isEdge) => {
+        if (isEdge) {
+          items.forEach((item) => edgeSpaces.add(item));
+          return;
+        }
+        if (items.length === 1) return;
         items.forEach((item, index) => {
-          item.char = !isEdge && index === items.length - 1 ? ' ' : NBSP;
+          item.char = index === items.length - 1 ? ' ' : NBSP;
         });
       });
+      return chars.filter((item) => !edgeSpaces.has(item));
     }
 
     // Stored -> editor: drops whitespace that HTML doesn't show and turns protected spaces back into
@@ -4431,26 +4436,6 @@ All emails in this brief have been confirmed and pushed to the brief.
       });
     }
 
-    // Enter adds a line break (<br>), so a new line has no extra gap; pressing it twice leaves one blank
-    // line. Inside a list, Enter keeps its usual job: next item, or leave the list from an empty item.
-    function createLineBreakExtension(runtime) {
-      return runtime.Extension.create({
-        name: 'enterAsLineBreak',
-        priority: 1000,
-        addKeyboardShortcuts() {
-          return {
-            Enter: () => {
-              const { $from } = this.editor.state.selection;
-              if ($from.parent.type.name !== 'paragraph' || isInListItem($from)) {
-                return false;
-              }
-              return this.editor.chain().setHardBreak().scrollIntoView().run();
-            },
-          };
-        },
-      });
-    }
-
     // Whether a resolved editor position is inside a list item.
     function isInListItem($position) {
       for (let depth = $position.depth; depth > 0; depth -= 1) {
@@ -4461,7 +4446,7 @@ All emails in this brief have been confirmed and pushed to the brief.
       return false;
     }
 
-    // Turns list formatting on or off. Lines made with Enter share one paragraph, so the selected lines
+    // Turns list formatting on or off. Lines made with Shift+Enter share one paragraph, so the selected lines
     // are first split into their own paragraphs; otherwise the whole paragraph would become one item.
     function toggleListCommand(editor, command) {
       const chain = editor.chain().focus();
@@ -4497,7 +4482,6 @@ All emails in this brief have been confirmed and pushed to the brief.
       return [
         createTextPaddingMark(runtime),
         createIndentExtension(runtime),
-        createLineBreakExtension(runtime),
         runtime.StarterKit.configure({
           bulletList: { keepMarks: true, keepAttributes: true },
           orderedList: { keepMarks: true, keepAttributes: true },
@@ -5040,7 +5024,9 @@ All emails in this brief have been confirmed and pushed to the brief.
       const isTextBanner = email.template === 'Promotional-Text-Header + CTA + Banner';
       const isCardLayout = card;
       const eyebrowTopPadding = isCardLayout ? CARD_EYEBROW_TOP_PADDING : 0;
-      const dateBodyGap = NO_BANNER_DATE_BODY_GAP;
+      // In Text-Header + CTA + Banner the CTA follows the date directly; the CTA's own 16px top padding
+      // is the gap, as in the template.
+      const dateBodyGap = isTextBanner ? 0 : NO_BANNER_DATE_BODY_GAP;
       const imageMarkup = '<div class="promo-image-wrap full"><img class="promo-image" src="' + banner + '" alt="Event banner" loading="eager" decoding="async" referrerpolicy="no-referrer"></div>';
       const header = edit('eyebrow', eyebrow, 'promo-module promo-eyebrow', 'Email eyebrow', eyebrowTopPadding ? 'margin-top:' + eyebrowTopPadding + 'px' : '') + edit('eventTitle', title, 'promo-module promo-title', 'Email title') + edit('eventDatetime', datetime, 'promo-module promo-datetime', 'Email date and time', dateBodyGap ? 'margin-bottom:' + dateBodyGap + 'px' : '');
       const ctaMarkup = '<div class="promo-module promo-cta-wrap"><span class="promo-cta editable" contenteditable="false" data-modal-editable="true" data-edit="cta" role="textbox" aria-label="Email call to action">' + esc(cta) + '</span></div>';

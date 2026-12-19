@@ -1,8 +1,14 @@
 # Email Automation
 
-Email Automation is one project made of four Workato MCP apps. Together they cover the email campaign workflow, from picking a tactic to building and approving its emails. Tactic Selection and Brief Builder are **v1**, Email Studio is **v2.4**, and the Email Revision App is **v1.7** in Production. The new Workfront versions, in progress under `Workfront/`, are **Email_Studio** (Email Studio and the Email Revision App merged into one app; v3.5 in Production and Sandbox), **Brief Builder v2.1** (Sandbox only) and the **`tactic-email-studio` skill v1.3**.
+Email Automation is one project made of four Workato MCP apps. Together they cover the email campaign workflow, from picking a tactic to building and approving its emails. Tactic Selection and Brief Builder are **v1**, Email Studio is **v2.4**, and the Email Revision App is **v1.7** in Production. The new Workfront versions, in progress under `Workfront/`, are **Email_Studio** (Email Studio and the Email Revision App merged into one app; v3.6 in Production and Sandbox), **Brief Builder v2.1** (Sandbox only) and the **`tactic-email-studio` skill v1.3**.
 
-## Latest changes (2026-12-16)
+## Latest changes (2026-12-19)
+
+| What | Version | In short |
+| --- | --- | --- |
+| **Email_Studio (Workfront), Production and Sandbox** | v3.6 | The preview's body paragraphs and CTA now match the Marketo templates: no gap between paragraphs inside a field, 24px between body/CTA items, 16px text. Enter starts a new paragraph, and Shift+Enter adds a line break. Spaces at the start or end of a line are no longer saved as `&nbsp;`. Layouts are unchanged. |
+
+### 2026-12-16
 
 | What | Version | In short |
 | --- | --- | --- |
@@ -120,7 +126,7 @@ If an app loads from a new domain, add it to this table and to the app's allowed
 | Brief Builder (Workfront) | v2.1 | Sandbox only, in progress, in `Workfront/Brief Builder/`. Loads the brief with `Email_Utility` `get_email_brief` by `tactic_id`; eligibility from `number_of_email` or the email tasks in `task_list`; Enhance with AI through `Email_Utility`. The `App` version in the file is `2.1.0`. See the changelog below. |
 | Brief Builder | v1 | Initial release. Sandbox adds help text for the event fields (time zone, start time, end time, location, title) that Production does not have yet. |
 | Email Studio | v2.4 (Production), v2.5 (Sandbox) | v2.5, Sandbox only: double spaces, blank lines and bullets are kept in body paragraphs. v2.4: full-screen mode: an Expand button opens the app full screen in Claude, with settings on the left and Template and layout above the preview on the right. The compact chat view is unchanged. Production and Sandbox are identical. See the changelog below. |
-| Email_Studio (merge) | v3.5 | Production and Sandbox; the only difference is the "Email approved" notice, which only Production has. v3.5: readable Workfront task names, set by one background call on load. v3.4: no salutation field, salutations stripped from the body, field spacing, Enter as a line break, link color. Started from Email Studio v2.4. Loads from `Email_Repository` and the skill's payload (v3.2); `Email_Release` payload fixes, reminder process names and refresh after every save (v3.3). The `App` version in both files is `3.5.0`. Adds Enhance with AI, mandatory CTA URL UTMs and a read-only task link; removes Push All to Brief and task picking. Saves to `Email_Repository` (`stage`), releases through `Email_Release`, and activates confirmation and waitlist autoresponders instead of scheduling them. See the changelog below. |
+| Email_Studio (merge) | v3.6 | Production and Sandbox; the only difference is the "Email approved" notice, which only Production has. v3.6: body and CTA spacing in the preview matches the Marketo templates; Enter is a new paragraph, Shift+Enter a line break; no `&nbsp;` from spaces at the start or end of a line. v3.5: readable Workfront task names, set by one background call on load. v3.4: no salutation field, salutations stripped from the body, field spacing, Enter as a line break, link color. Started from Email Studio v2.4. Loads from `Email_Repository` and the skill's payload (v3.2); `Email_Release` payload fixes, reminder process names and refresh after every save (v3.3). The `App` version in both files is `3.6.0`. Adds Enhance with AI, mandatory CTA URL UTMs and a read-only task link; removes Push All to Brief and task picking. Saves to `Email_Repository` (`stage`), releases through `Email_Release`, and activates confirmation and waitlist autoresponders instead of scheduling them. See the changelog below. |
 | `tactic-email-studio` skill | v1.3 | In `Workfront/tactic-email-studio/`. v1.3: no salutation is ever sent to Email Studio. v1.2: confirmation and waitlist emails skip tactic validation. v1.1: one skill again (`create/` and `edit/` are mode files, not skills). First versioned release; the version is also at the top of `SKILL.md`. See the changelog below. |
 | Email Revision App | v1.7 (Production), v1.8 (Sandbox) | v1.8, Sandbox only: double spaces and blank lines are kept in body paragraphs. v1.7: full-screen mode, the same as Email Studio v2.4. Loads one email for revision, with Enhance with AI on body paragraphs. Long or HTML tool errors are replaced by a short message. Saves through `Email_Brief_Schema` "Save_Revision". Single-email push only, and the CTA URL keeps its UTM parameters. Audience-secured or scheduled emails keep their received send date and banner, build against their own Marketo program, and pre-event/post-event ones also keep their template and layout. Production and Sandbox are identical. See the changelog below. |
 
@@ -128,7 +134,30 @@ When Sandbox changes are promoted to Production, bump the version here and add a
 
 ## Email_Studio (merge) Changelog
 
-Production is `Workfront/Email Studio/Production/Email_Studio_Production.html` and Sandbox is `Workfront/Email Studio/Sandbox/Email_Studio_Sandbox.html`. The app started as a copy of Email Studio v2.4 and merged with the Email Revision App. The `tactic-email-studio` skill in `Workfront/tactic-email-studio/` is the source of truth; the content preview must keep matching the Marketo email template and is not changed. Each push adds the next version here; commits between two pushes belong to the same version.
+Production is `Workfront/Email Studio/Production/Email_Studio_Production.html` and Sandbox is `Workfront/Email Studio/Sandbox/Email_Studio_Sandbox.html`. The app started as a copy of Email Studio v2.4 and merged with the Email Revision App. The `tactic-email-studio` skill in `Workfront/tactic-email-studio/` is the source of truth; the content preview must keep matching the Marketo email template. Each push adds the next version here; commits between two pushes belong to the same version.
+
+### v3.6
+
+Committed 2026-12-19. `App` version in Production and Sandbox: `3.6.0`. Production and Sandbox get the same changes; Production keeps its "Email approved" notice.
+
+**Body and CTA spacing matches the Marketo templates (all five templates)**
+- The spacing was taken from the Marketo HTML of Promotional-Image Header, Promotional-Text Header, Promotional-Text-Header + CTA + Banner, Post-Event-Follow-Up and Operational-Update. Every template sets `p {margin:0}`, shows body text at 16px with a 20px line height, and puts 24px between consecutive body/CTA items.
+- Inside a body field, paragraphs follow each other with no gap, the same as in the draft. Lists use the browser default (1em above and below, 40px indent), as the templates have no list rule.
+- Between fields: 24px from paragraph 1 to paragraph 2, from paragraph 2 to the CTA, and from the CTA to paragraph 3. Below paragraph 3: 16px, or 8px in Post-Event-Follow-Up.
+- The CTA sits in 16px of space above and below, with 16px text. In Promotional-Text-Header + CTA + Banner, the CTA's 16px is the only gap below the date, as in the template.
+- Reminders (Operational-Update) show body text at 16px instead of 13px, with 24px between paragraphs.
+- Only the preview changed. Layouts (card/simple, grey/white), side padding, borders and backgrounds are untouched. Nothing about the tokens, saves or builds changed: body tokens carry no spacing of their own.
+
+**Enter and Shift+Enter**
+- Enter starts a new paragraph (`<p>`), and Shift+Enter adds a line break (`<br>`), the HTML default. Both show as the next line with no gap, because the templates have no paragraph margin. Enter twice leaves one blank line, saved as `<p><br></p>`.
+- In a list, Enter still adds the next item. Cmd/Ctrl+Enter still closes the inline editor.
+- Emails saved with the v3.4 behaviour (lines made with `<br>`) show and edit as before.
+
+**No `&nbsp;` from spaces at the start or end of a line**
+- A space typed before Enter or Shift+Enter (or at the start of a line) was saved as `&nbsp;`, for example `learning.&nbsp;</p>`. Saving now drops spaces at the start and end of each paragraph, list item and line; they never showed in the email.
+- Double spaces inside a line are still kept (as `&nbsp;` plus a space), and so is a single non-breaking space between words, such as French spacing before `!` or `?`.
+- Blank lines stay as `<p><br></p>`: with `p {margin:0}` in the templates, that is what makes the visible gap between paragraphs.
+- Content already saved with a trailing `&nbsp;` is cleaned the next time that field is edited and saved.
 
 ### v3.5
 
